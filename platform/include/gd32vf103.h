@@ -165,11 +165,21 @@
 #define MH_USART_CTL0_SBKCMD MH_BIT(0)
 #define MH_USART_CTL0_REN    MH_BIT(2)
 #define MH_USART_CTL0_TEN    MH_BIT(3)
+#define MH_USART_CTL0_PM     MH_BIT(9)  /* parity mode: 0 = even, 1 = odd */
+#define MH_USART_CTL0_PCEN   MH_BIT(10) /* parity check enable */
+#define MH_USART_CTL0_WL     MH_BIT(12) /* word length: 1 = 9 bits, 0 = 8 */
 #define MH_USART_CTL0_UEN    MH_BIT(13)
 #define MH_USART_CTL0_OVSM   MH_BIT(15)
 
 #define MH_USART_CTL1_STB    (0x3u << 12) /* stop bits: 00 = 1 bit */
 #define MH_USART_CTL1_STB_1  (0x0u << 12)
+#define MH_USART_CTL1_STB_2  (0x1u << 12)
+
+/* Parity encodings shared with the HAL layer (hal/gd32vf103/uart.mbt maps
+ * the logical Parity enum onto exactly these values). */
+#define MH_UART_PARITY_NONE 0u
+#define MH_UART_PARITY_EVEN 1u
+#define MH_UART_PARITY_ODD  2u
 
 /* ------------------------------------------------------ board (Longan Nano) */
 #define MH_LED_R_PORT MH_GPIOC

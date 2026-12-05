@@ -17,11 +17,13 @@ void mh_system_init(void) {
 }
 
 uint32_t mh_millis(void) {
-  /* Only the low 32 bits of mtime are used. Divided by 1000 the counter
-   * stays monotonic for 49 days, and the division is a plain 32-bit one so
-   * no 64-bit helper from libgcc is needed. */
+  /* The virt board's CLINT timebase runs at 10 MHz, so one millisecond is
+   * 10000 ticks - not 1000. Getting this wrong makes every delay ten times
+   * too short. Only the low 32 bits of mtime are used; divided by 10000 the
+   * counter stays monotonic for 49 days, and the division is a plain 32-bit
+   * one so no 64-bit helper from libgcc is needed. */
   uint32_t ticks = *(volatile uint32_t *)MH_QEMU_CLINT_MTIME;
-  return ticks / 1000u;
+  return ticks / 10000u;
 }
 
 void mh_delay_ms(uint32_t ms) {

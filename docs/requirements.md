@@ -132,10 +132,22 @@ pub fn Gd32Pin::led(GpioPort, Int) -> Gd32Pin          // 低有效 LED
 pub impl GpioPin for Gd32Pin with fn configure(self, mode) { ... }
 pub extend Gd32Pin with GpioPin::{configure, set_high, set_low, toggle, is_high}
 
+pub struct Gd32Uart { base: UInt }
+pub fn Gd32Uart::console() -> Gd32Uart                // USART0 (PA9/PA10)
+pub impl Uart for Gd32Uart with fn configure(self, config) { ... }
+pub extend Gd32Uart with Uart::{configure, write_byte, write_bytes, read_byte, flush}
+
+// 时间基准
+pub fn millis() -> UInt
+pub fn delay_ms(Int) -> Unit
+
 // 纯函数（宿主可测）
 pub fn port_base(GpioPort) -> UInt
 pub fn ctl_nibble(PinMode) -> UInt
 pub fn pin_is_valid(GpioPort, Int) -> Bool
+pub fn data_bits_code(Int) -> UInt
+pub fn stop_bits_code(Int) -> UInt
+pub fn parity_code(Parity) -> UInt
 ```
 
 ## 7. 验证

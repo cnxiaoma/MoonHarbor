@@ -23,9 +23,6 @@ extern "C" fn mh_gpio_read(port : UInt32, pin : UInt32) -> Int32 = "mh_gpio_read
 ///|
 extern "C" fn mh_gpio_toggle(port : UInt32, pin : UInt32) -> Unit = "mh_gpio_toggle"
 
-///|
-extern "C" fn mh_delay_ms(ms : UInt32) -> Unit = "mh_delay_ms"
-
 ///| GPIO 端口基地址。
 
 ///|
@@ -200,10 +197,4 @@ pub extend Gd32Pin with @hal.GpioPin::{
   set_low,
   toggle,
   is_high,
-}
-
-///|
-/// 阻塞延时（毫秒），由平台的 Nuclei mtime 计数器实现。
-pub fn delay_ms(ms : Int32) -> Unit {
-  mh_delay_ms(ms.reinterpret_as_uint())
 }

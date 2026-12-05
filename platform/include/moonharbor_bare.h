@@ -12,11 +12,25 @@ extern "C" {
 /* Bring the clocks up (108 MHz PLL from the 8 MHz HXTAL). */
 void mh_system_init(void);
 
-/* USART0 console on PA9/PA10 (Longan Nano USB-serial). */
+/* USART0 console on PA9/PA10 (Longan Nano USB-serial).
+ *
+ * The console base address is build dependent: the real firmware talks to
+ * USART0 at 0x40013800, the QEMU build talks to the virt board's 16550 at
+ * 0x10000000. The HAL asks for it instead of hard-coding it.
+ *
+ * mh_uart_read_byte() never blocks: it returns -1 when the receive buffer is
+ * empty, which the HAL maps to None.
+ * mh_uart_flush() waits until the last bit has left the shift register.
+ */
+uint32_t mh_uart_console_base(void);
 void mh_uart_init(uint32_t baud);
+void mh_uart_configure(uint32_t base, uint32_t baud, uint32_t data_bits,
+                       uint32_t stop_bits, uint32_t parity);
 void mh_uart_write_byte(uint8_t byte);
 void mh_uart_write(const char *data, size_t len);
 void mh_uart_puts(const char *s);
+int32_t mh_uart_read_byte(void);
+void mh_uart_flush(void);
 
 /* General GPIO driver. `port` is a GPIO base address, `pin` is 0..15 and
  * `mode` is one of the MH_GPIO_MODE_* constants. The level arguments are

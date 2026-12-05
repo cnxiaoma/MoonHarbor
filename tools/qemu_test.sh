@@ -8,10 +8,18 @@
 #
 # The firmware parks itself in a wfi loop after main() returns, so QEMU is
 # stopped by the timeout once the expected output has been produced.
+#
+# The UART receive path is exercised for real: a line is fed into QEMU's
+# stdin and the firmware has to echo it back byte for byte. The input is
+# delayed because QEMU's stdio chardev drops the very first byte it reads
+# at startup (the guest has not initialised the 16550 yet at that point);
+# sending the line once the firmware is in its echo window avoids that.
 set -uo pipefail
 
 ELF="${1:-_build/qemu/firmware.elf}"
-TIMEOUT="${QEMU_TIMEOUT:-20}"
+TIMEOUT="${QEMU_TIMEOUT:-25}"
+ECHO_LINE="${QEMU_ECHO_LINE:-MOONHARBOR}"
+ECHO_DELAY="${QEMU_ECHO_DELAY:-5}"
 OUT="$(mktemp)"
 trap 'rm -f "$OUT"' EXIT
 
@@ -21,7 +29,10 @@ if [ ! -f "$ELF" ]; then
 fi
 
 echo "qemu_test.sh: running $ELF (timeout ${TIMEOUT}s)"
-timeout "$TIMEOUT" qemu-system-riscv32 \
+(
+  sleep "$ECHO_DELAY"
+  printf '%s\n' "$ECHO_LINE"
+) | timeout "$TIMEOUT" qemu-system-riscv32 \
   -machine virt \
   -m 16M \
   -nographic \
@@ -54,9 +65,14 @@ expect() {
 }
 
 expect "Hello from MoonBit on GD32VF103"
-expect "MoonHarbor M2: GPIO trait demo"
+expect "MoonHarbor M3: UART trait demo"
 expect "LED chase round done" 3
-expect "MoonHarbor M2 demo finished"
+expect "MoonHarbor M3: echo mode, send a line and press Enter"
+# The echoed line proves the whole receive path: USART -> interrupt-free
+# polling -> Uart trait -> write back out.
+expect "$ECHO_LINE"
+expect "UART echo finished"
+expect "MoonHarbor M3 demo finished"
 
 # The register report proves that the GPIO driver computed the right CTL
 # nibbles and put them in the right register: 0x03 is push-pull at 50 MHz,

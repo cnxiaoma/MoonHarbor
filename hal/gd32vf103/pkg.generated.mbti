@@ -8,15 +8,23 @@ import {
 // Values
 pub fn ctl_nibble(@hal.PinMode) -> UInt32
 
+pub fn data_bits_code(Int32) -> UInt32
+
 pub fn delay_ms(Int32) -> Unit
 
 pub fn gd32_mode(@hal.PinMode) -> UInt32
+
+pub fn millis() -> UInt32
+
+pub fn parity_code(@hal.Parity) -> UInt32
 
 pub fn pin_is_valid(@hal.GpioPort, Int32) -> Bool
 
 pub fn port_base(@hal.GpioPort) -> UInt32
 
 pub fn port_index(@hal.GpioPort) -> Int32
+
+pub fn stop_bits_code(Int32) -> UInt32
 
 // Errors
 
@@ -37,6 +45,18 @@ pub fn Gd32Pin::set_high(Self) -> Unit
 pub fn Gd32Pin::set_low(Self) -> Unit
 pub fn Gd32Pin::toggle(Self) -> Unit
 pub impl @hal.GpioPin for Gd32Pin
+
+pub struct Gd32Uart {
+  base : UInt32
+}
+pub fn Gd32Uart::base(Self) -> UInt32
+pub fn Gd32Uart::configure(Self, @hal.UartConfig) -> Unit
+pub fn Gd32Uart::console() -> Self
+pub fn Gd32Uart::flush(Self) -> Unit
+pub fn Gd32Uart::read_byte(Self) -> Byte?
+pub fn Gd32Uart::write_byte(Self, Byte) -> Unit
+pub fn Gd32Uart::write_bytes(Self, Array[Byte]) -> Unit
+pub impl @hal.Uart for Gd32Uart
 
 // Type aliases
 
