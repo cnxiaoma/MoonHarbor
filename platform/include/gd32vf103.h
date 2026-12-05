@@ -149,6 +149,10 @@ static inline uint32_t mh_periph_base(uint32_t addr) { return addr; }
 #define MH_RCU_APB1EN_SPI1EN   MH_BIT(14)
 #define MH_RCU_APB1EN_USART1EN MH_BIT(17)
 
+/* Peripheral resets (RCU_APB2RST). */
+#define MH_RCU_APB2RST_AFRST   MH_BIT(0)
+#define MH_RCU_APB2RST_SPI0RST MH_BIT(12)
+
 /* --------------------------------------------------------------- GPIO regs */
 #define MH_GPIO_CTL0(base)  (*(volatile uint32_t *)((base) + 0x00u))
 #define MH_GPIO_CTL1(base)  (*(volatile uint32_t *)((base) + 0x04u))
@@ -208,6 +212,41 @@ static inline uint32_t mh_periph_base(uint32_t addr) { return addr; }
 #define MH_UART_PARITY_EVEN 1u
 #define MH_UART_PARITY_ODD  2u
 
+/* -------------------------------------------------------------- SPI regs */
+#define MH_SPI_CTL0(base) (*(volatile uint32_t *)((base) + 0x00u))
+#define MH_SPI_CTL1(base) (*(volatile uint32_t *)((base) + 0x04u))
+#define MH_SPI_STAT(base) (*(volatile uint32_t *)((base) + 0x08u))
+#define MH_SPI_DATA(base) (*(volatile uint32_t *)((base) + 0x0Cu))
+
+#define MH_SPI_CTL0_CKPH    MH_BIT(0)  /* clock phase: 1 = sample on the second edge */
+#define MH_SPI_CTL0_CKPL    MH_BIT(1)  /* clock polarity: 1 = idle high */
+#define MH_SPI_CTL0_MSTMOD  MH_BIT(2)  /* master mode */
+#define MH_SPI_CTL0_PSC     (0x7u << 3) /* clock prescaler field */
+#define MH_SPI_CTL0_SPIEN   MH_BIT(6)  /* SPI enable */
+#define MH_SPI_CTL0_LF      MH_BIT(7)  /* LSB first */
+#define MH_SPI_CTL0_SWNSS   MH_BIT(8)  /* NSS level in software mode */
+#define MH_SPI_CTL0_SWNSSEN MH_BIT(9)  /* software NSS mode */
+#define MH_SPI_CTL0_RO      MH_BIT(10) /* receive only */
+#define MH_SPI_CTL0_FF16    MH_BIT(11) /* 16 bit frames */
+
+#define MH_SPI_CTL1_NSSDRV MH_BIT(2) /* drive the NSS output */
+#define MH_SPI_CTL1_NSSP   MH_BIT(3) /* NSS pulse mode */
+#define MH_SPI_CTL1_TMOD   MH_BIT(4) /* TI mode */
+
+#define MH_SPI_STAT_RBNE  MH_BIT(0) /* receive buffer not empty */
+#define MH_SPI_STAT_TBE   MH_BIT(1) /* transmit buffer empty */
+#define MH_SPI_STAT_TRANS MH_BIT(7) /* transmission in progress */
+#define MH_SPI_STAT_FERR  MH_BIT(8) /* frame error */
+
+/* The mode bits handed over by the HAL layer: bit 0 is CKPH (CPHA),
+ * bit 1 is CKPL (CPOL). */
+#define MH_SPI_MODE_CKPH MH_BIT(0)
+#define MH_SPI_MODE_CKPL MH_BIT(1)
+
+/* The clock prescaler field picks a power of two: field 0 divides by 2,
+ * field 7 divides by 256. So f_sck = f_pclk / 2^(field + 1). */
+#define MH_SPI_PSC_MAX 7u
+
 /* -------------------------------------------------------------- TIMER regs */
 #define MH_TIMER_CTL0(base)    (*(volatile uint32_t *)((base) + 0x00u))
 #define MH_TIMER_CTL1(base)    (*(volatile uint32_t *)((base) + 0x04u))
@@ -243,6 +282,27 @@ static inline uint32_t mh_periph_base(uint32_t addr) { return addr; }
 #define MH_USART_CONSOLE_TX   9u  /* PA9  */
 #define MH_USART_CONSOLE_RX   10u /* PA10 */
 #define MH_CONSOLE_BAUD       115200u
+
+/* SPI0 is on APB2, so it runs at the full 108 MHz. */
+#define MH_SPI0_BUS_HZ MH_APB2_CLK_HZ
+
+/* Longan Nano: SPI0 is not remapped, it sits on the default pins
+ * PA5 = SCK, PA6 = MISO, PA7 = MOSI. */
+#define MH_SPI0_SCK_PORT  MH_GPIOA
+#define MH_SPI0_SCK_PIN   5u
+#define MH_SPI0_MISO_PORT MH_GPIOA
+#define MH_SPI0_MISO_PIN  6u
+#define MH_SPI0_MOSI_PORT MH_GPIOA
+#define MH_SPI0_MOSI_PIN  7u
+
+/* The on-board LCD (ST7735S) is controlled over SPI0. Its chip select,
+ * data/command and reset lines are plain GPIOs on port B. */
+#define MH_LCD_CS_PORT  MH_GPIOB
+#define MH_LCD_CS_PIN   2u
+#define MH_LCD_DC_PORT  MH_GPIOB
+#define MH_LCD_DC_PIN   0u
+#define MH_LCD_RST_PORT MH_GPIOB
+#define MH_LCD_RST_PIN  1u
 
 #define MH_SYSCLK_HZ   108000000u
 #define MH_HXTAL_HZ    8000000u

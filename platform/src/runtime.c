@@ -192,6 +192,52 @@ moonbit_string_t moonbit_make_string(int32_t len, uint16_t value) {
   return str;
 }
 
+/* A fresh, zeroed buffer for the compiler to build a string in. */
+moonbit_string_t moonbit_make_string_raw(int32_t len) {
+  uint16_t *str =
+      (uint16_t *)moonbit_malloc_array(moonbit_BLOCK_KIND_VAL_ARRAY, 1, len);
+  for (int32_t i = 0; i <= len; i++) {
+    str[i] = 0;
+  }
+  return str;
+}
+
+/* Byte string literals (b"...") are allocated raw and then filled in by the
+ * generated code. */
+moonbit_bytes_t moonbit_make_bytes_raw(int32_t len) {
+  uint8_t *bytes =
+      (uint8_t *)moonbit_malloc_array(moonbit_BLOCK_KIND_VAL_ARRAY, 0, len);
+  for (int32_t i = 0; i <= len; i++) {
+    bytes[i] = 0;
+  }
+  return bytes;
+}
+
+/* The counterpart of make_bytes_raw: a buffer of len identical bytes. */
+moonbit_bytes_t moonbit_make_bytes(int32_t len, int value) {
+  moonbit_bytes_t bytes = moonbit_make_bytes_raw(len);
+  for (int32_t i = 0; i < len; i++) {
+    bytes[i] = (uint8_t)value;
+  }
+  return bytes;
+}
+
+/* String concatenation. Both operands are UTF-16 code unit arrays whose
+ * length lives in the object header, so the compiler's static literals work
+ * here as well. */
+moonbit_string_t moonbit_add_string(moonbit_string_t s1, moonbit_string_t s2) {
+  int32_t len1 = Moonbit_array_length(s1);
+  int32_t len2 = Moonbit_array_length(s2);
+  moonbit_string_t res = moonbit_make_string_raw(len1 + len2);
+  for (int32_t i = 0; i < len1; i++) {
+    res[i] = s1[i];
+  }
+  for (int32_t i = 0; i < len2; i++) {
+    res[len1 + i] = s2[i];
+  }
+  return res;
+}
+
 /* The garbage collector's layout table.
  *
  * This is a *variable*, not a function: the generated code declares it as

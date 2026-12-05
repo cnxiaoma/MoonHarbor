@@ -65,6 +65,31 @@ uint32_t mh_timer0_elapsed_ms(void);
 /* Register the callback that runs inside the update interrupt. */
 void mh_timer0_set_handler(void (*handler)(void));
 
+/* SPI0 (APB2) on the Longan Nano: PA5 = SCK, PA6 = MISO, PA7 = MOSI.
+ *
+ * The clock prescaler field (0..7) is chosen by the HAL layer, because
+ * choosing it is pure arithmetic: the chip divides the bus clock by
+ * 2^(field + 1). mode_bits carries CKPH in bit 0 and CKPL in bit 1.
+ *
+ * mh_spi_read_byte() never blocks: it returns -1 when the receive buffer is
+ * empty, which the HAL maps to None.
+ */
+uint32_t mh_spi0_base(void);
+void mh_spi0_configure(uint32_t mode_bits, uint32_t psc_field);
+void mh_spi_select(uint32_t base);
+void mh_spi_deselect(uint32_t base);
+void mh_spi_write_byte(uint32_t base, uint8_t byte);
+void mh_spi_wait_complete(uint32_t base);
+int32_t mh_spi_read_byte(uint32_t base);
+uint8_t mh_spi_transfer_byte(uint32_t base, uint8_t out);
+
+#ifdef MH_QEMU
+/* The first bytes that were put on the wire. QEMU has no SPI model, so this
+ * trace is how the test pins down the exact command stream. */
+const uint8_t *mh_spi_trace(void);
+uint32_t mh_spi_trace_len(void);
+#endif
+
 /* ECLIC - the Nuclei core local interrupt controller. */
 void mh_eclic_init(void);
 void mh_eclic_irq_enable(uint32_t source, uint8_t level, uint8_t priority);

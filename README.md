@@ -8,15 +8,16 @@ The goal is *change the chip, not the application*: application code talks to
 them. The architecture is deliberately open to more MCUs - CH32 and other
 GD32V families are expected to follow.
 
-> **Status: M1 (bare-metal foundation), M2 (HAL traits + GPIO) and M3
-> (UART + Timer with real interrupts) done.**
+> **Status: M1 (bare-metal foundation), M2 (HAL traits + GPIO), M3
+> (UART + Timer with real interrupts) and M4 (SPI backend) done.**
 > The toolchain, linker script, startup code and a freestanding runtime are
 > working and the firmware cross-compiles cleanly. The portable HAL layer
 > (`GpioPin` / `Uart` / `Timer` / `Spi`) is defined, the GD32VF103 GPIO
 > backend drives the on-board RGB LED, the UART backend echoes what it
-> receives, and the timer backend runs on the Nuclei ECLIC interrupt path.
-> 19 host-side unit tests cover the trait contract and the chip-specific bit
-> math. The SPI backend lands in M4.
+> receives, the timer backend runs on the Nuclei ECLIC interrupt path, and
+> the SPI backend drives SPI0 in all four clock modes.
+> 29 host-side unit tests cover the trait contract and the chip-specific bit
+> math. The ST7735S display example is the second half of M4.
 
 ## Target
 
@@ -29,6 +30,7 @@ GD32V families are expected to follow.
 | Interrupt controller | Nuclei **ECLIC** (not the standard CLINT) |
 | Console | USART0, PA9 (TX) / PA10 (RX), 115200 8-N-1 |
 | RGB LED | PC13 (red), PA1 (green), PA2 (blue) - **low active** |
+| SPI0 | PA5 (SCK), PA6 (MISO), PA7 (MOSI), master, modes 0-3 |
 | Clock | 8 MHz HXTAL -> PLL x27 -> 108 MHz (AHB 108, APB1 54, APB2 108) |
 | License | Apache-2.0 |
 
@@ -88,9 +90,9 @@ mean.
 | Check | How | Status |
 |---|---|---|
 | Cross-compiles for rv32imac/ilp32 | `make firmware` | ✅ reproducible from a clean tree (~5 s) |
-| Image layout fits the part | `make size` | ✅ 6.2 KB of 128 KB flash, stack at the top of the 32 KB SRAM |
+| Image layout fits the part | `make size` | ✅ 17.4 KB of 128 KB flash, stack at the top of the 32 KB SRAM |
 | Vector table at the reset address | `readelf -S` | ✅ `.init` at `0x08000000`, `j _start` in slot 0 |
 | Self-contained binary | `nm -u` | ✅ no undefined symbols |
-| HAL contracts hold | `make test` | ✅ 10 host-side unit tests, no hardware needed |
+| HAL contracts hold | `make test` | ✅ 29 host-side unit tests, no hardware needed |
 | Firmware runs on an emulated CPU | `make run-qemu` | ✅ console output and GPIO register contents checked |
 | Output on the serial console | `make flash` + a board | ⏳ needs the physical board |

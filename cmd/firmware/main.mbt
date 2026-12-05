@@ -44,6 +44,30 @@ fn on_timer_expire() -> Unit {
   blinker.on_expire()
 }
 
+///| SPI 演示：把 SPI0 配成 mode 3 / 13.5 MHz，再发一个自检图案。
+
+///|
+
+///| 这一段同样只依赖 trait：分频字段是 MoonBit 侧算出来的纯逻辑，C 侧只负责
+
+///|
+
+///|
+/// 把算好的值写进寄存器。
+fn spi_demo() -> Unit {
+  let target = 13500000
+  let psc = @gd32.clock_divider(@gd32.SPI_BUS_HZ, target)
+  let spi = @gd32.Gd32Spi::spi0()
+  spi.configure(@hal.SpiConfig::SpiConfig(target, 3))
+  println("MoonHarbor M4: SPI0 trait demo")
+  println("SPI0 psc field: " + psc.to_string())
+  println("SPI0 sck hz: " + @gd32.sck_hz(@gd32.SPI_BUS_HZ, psc).to_string())
+  spi.select()
+  spi.write([b'\xA5', b'\x5A', b'\x00', b'\xFF'])
+  spi.deselect()
+  println("SPI0 self test: 4 bytes on the wire")
+}
+
 ///|
 fn main {
   let red = @gd32.Gd32Pin::led(@hal.GpioPort::C, 13)
@@ -107,5 +131,7 @@ fn main {
   println(g_blinker.val.ticks.val)
   println("timer elapsed ms:")
   println(timer.elapsed_ms())
-  println("MoonHarbor M3 demo finished")
+
+  spi_demo()
+  println("MoonHarbor M4 demo finished")
 }

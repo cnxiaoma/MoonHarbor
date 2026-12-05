@@ -72,13 +72,18 @@ expect "MoonHarbor M3: echo mode, send a line and press Enter"
 # polling -> Uart trait -> write back out.
 expect "$ECHO_LINE"
 expect "UART echo finished"
-expect "MoonHarbor M3 demo finished"
+expect "MoonHarbor M4 demo finished"
 
 # The register report proves that the GPIO driver computed the right CTL
 # nibbles and put them in the right register: 0x03 is push-pull at 50 MHz,
 # PA1 sits in CTL0 nibble 1 (shift 4) and PA2 in nibble 2 (shift 8), PC13
 # lives in CTL1 nibble 5 (shift 20).
-expect "GPIOA_CTL0=00000330"
+#
+# GPIOA also carries the SPI0 pins by now: PA5 = SCK and PA7 = MOSI are
+# alternate function push-pull (nibble 0x0B), PA6 = MISO is a floating
+# input (nibble 0x04). 0x00330 (the LEDs) plus 0xB000000 (PA5) plus
+# 0x4000000 (PA6) plus 0xB0000000 (PA7) gives 0xB4B00330.
+expect "GPIOA_CTL0=B4B00330"
 expect "GPIOC_CTL1=00300000"
 # The Longan Nano LED is low active: the demo ends with every LED off, which
 # means the pins were last driven high - GPIO_BOP bit 13 for PC13 and bit 2
@@ -96,6 +101,24 @@ expect "TIMER0_DMAINTEN=00000001"
 # count stays at zero. The interrupt path itself needs real hardware.
 expect "timer ticks:"
 expect "timer elapsed ms:"
+
+# The SPI demo proves the clock arithmetic: 13.5 MHz on a 108 MHz bus is
+# exactly one of the eight prescaler steps (/8, field 2), and the driver
+# reports the frequency it actually got.
+expect "MoonHarbor M4: SPI0 trait demo"
+expect "SPI0 psc field: 2"
+expect "SPI0 sck hz: 13500000"
+expect "SPI0 self test: 4 bytes on the wire"
+
+# The SPI registers prove that the controller was programmed the way the
+# HAL layer asked for. SPI_CTL0 = MSTMOD | SWNSS | SWNSSEN | SPIEN |
+# CKPL | CKPH | PSC(2) = 0x00000357: master, software NSS, mode 3 and
+# the /8 prescaler.
+expect "SPI0_CTL0=00000357"
+# The byte trace is the exact stream that went on the wire: the self test
+# pattern A5 5A 00 FF.
+expect "SPI0_TRACE=A55A00FF"
+expect "SPI0_DATA=000000FF"
 
 if [ "$fail" -ne 0 ]; then
   exit 1

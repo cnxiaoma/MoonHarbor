@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub const SPI_BUS_HZ : Int32 = 108000000
+
 pub const TIMER_MAX_PERIOD_MS : Int32 = 6553
 
 pub const TIMER_PRESCALER : Int32 = 10799
@@ -15,6 +17,8 @@ pub const TIMER_TICKS_PER_MS : Int32 = 10
 pub const TIMER_TICK_HZ : Int32 = 10000
 
 pub fn autoreload_value(Int32) -> Int32
+
+pub fn clock_divider(Int32, Int32) -> Int32
 
 pub fn ctl_nibble(@hal.PinMode) -> UInt32
 
@@ -26,6 +30,8 @@ pub fn gd32_mode(@hal.PinMode) -> UInt32
 
 pub fn millis() -> UInt32
 
+pub fn mode_bits(Int32) -> UInt32
+
 pub fn parity_code(@hal.Parity) -> UInt32
 
 pub fn period_ticks(Int32) -> Int32
@@ -35,6 +41,10 @@ pub fn pin_is_valid(@hal.GpioPort, Int32) -> Bool
 pub fn port_base(@hal.GpioPort) -> UInt32
 
 pub fn port_index(@hal.GpioPort) -> Int32
+
+pub fn prescale_divisor(Int32) -> Int32
+
+pub fn sck_hz(Int32, Int32) -> Int32
 
 pub fn set_timer_handler(FuncRef[() -> Unit]) -> Unit
 
@@ -61,6 +71,21 @@ pub fn Gd32Pin::set_high(Self) -> Unit
 pub fn Gd32Pin::set_low(Self) -> Unit
 pub fn Gd32Pin::toggle(Self) -> Unit
 pub impl @hal.GpioPin for Gd32Pin
+
+pub struct Gd32Spi {
+  base : UInt32
+}
+pub fn Gd32Spi::base(Self) -> UInt32
+pub fn Gd32Spi::configure(Self, @hal.SpiConfig) -> Unit
+pub fn Gd32Spi::deselect(Self) -> Unit
+pub fn Gd32Spi::read(Self, Array[Byte]) -> Unit
+pub fn Gd32Spi::read_byte(Self) -> Byte?
+pub fn Gd32Spi::select(Self) -> Unit
+pub fn Gd32Spi::spi0() -> Self
+pub fn Gd32Spi::transfer(Self, Array[Byte]) -> Unit
+pub fn Gd32Spi::write(Self, Array[Byte]) -> Unit
+pub fn Gd32Spi::write_byte(Self, Byte) -> Unit
+pub impl @hal.Spi for Gd32Spi
 
 pub struct Gd32Timer {
   base : UInt32

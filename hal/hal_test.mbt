@@ -291,3 +291,173 @@ test "mock: 到期回调每次都把计数加一" {
   e.on_expire()
   assert_eq(e.count, 2)
 }
+
+///| 一个假的 SPI 总线，用来把 Spi 的行为契约固定下来。
+
+///|
+
+///| 重点是「接收缓冲为空时返回 None，不阻塞等待」：屏控芯片这类设备收发的
+
+///|
+
+///|
+/// 是命令流，HAL 层不能因为对端没数据就把 CPU 卡住。
+priv struct MockSpi {
+  mut config : @hal.SpiConfig
+  sent : Array[Byte]
+  mut inbox : Array[Byte]
+  mut inbox_pos : Int32
+  mut selected : Bool
+}
+
+///|
+fn MockSpi::MockSpi() -> MockSpi {
+  MockSpi::{
+    config: @hal.SpiConfig::SpiConfig(1000000, 0),
+    sent: Array::make(0, b'\x00'),
+    inbox: Array::make(0, b'\x00'),
+    inbox_pos: 0,
+    selected: false,
+  }
+}
+
+///|
+impl @hal.Spi for MockSpi with fn configure(self, config : @hal.SpiConfig) {
+  self.config = config
+}
+
+///|
+impl @hal.Spi for MockSpi with fn select(self) {
+  self.selected = true
+}
+
+///|
+impl @hal.Spi for MockSpi with fn deselect(self) {
+  self.selected = false
+}
+
+///|
+impl @hal.Spi for MockSpi with fn write_byte(self, byte : Byte) {
+  self.sent.push(byte)
+}
+
+///|
+impl @hal.Spi for MockSpi with fn write(self, buf : Array[Byte]) {
+  let mut i = 0
+  while i < buf.length() {
+    self.sent.push(buf.at(i))
+    i = i + 1
+  }
+}
+
+///|
+impl @hal.Spi for MockSpi with fn read_byte(self) -> Byte? {
+  if self.inbox_pos >= self.inbox.length() {
+    None
+  } else {
+    let byte = self.inbox.at(self.inbox_pos)
+    self.inbox_pos = self.inbox_pos + 1
+    Some(byte)
+  }
+}
+
+///|
+impl @hal.Spi for MockSpi with fn read(self, buf : Array[Byte]) {
+  let mut i = 0
+  let mut done = false
+  while i < buf.length() && !done {
+    match self.read_byte() {
+      Some(byte) => {
+        buf.set(i, byte)
+        i = i + 1
+      }
+      None => done = true
+    }
+  }
+}
+
+///|
+impl @hal.Spi for MockSpi with fn transfer(self, buf : Array[Byte]) {
+  let mut i = 0
+  while i < buf.length() {
+    let sent = buf.at(i)
+    match self.read_byte() {
+      Some(byte) => buf.set(i, byte)
+      None => buf.set(i, sent)
+    }
+    i = i + 1
+  }
+}
+
+///|
+extend MockSpi with @hal.Spi::{
+  configure,
+  select,
+  deselect,
+  write_byte,
+  write,
+  read_byte,
+  read,
+  transfer,
+}
+
+///|
+test "mock: SPI 的 configure 记录下配置" {
+  let s = MockSpi::MockSpi()
+  s.configure(@hal.SpiConfig::SpiConfig(13500000, 3))
+  assert_eq(s.config.clock_hz, 13500000)
+  assert_eq(s.config.mode, 3)
+}
+
+///|
+test "mock: SPI 写出的字节按顺序排列" {
+  let s = MockSpi::MockSpi()
+  s.write_byte(b'\xA5')
+  s.write([b'\x5A', b'\x00'])
+  assert_eq(s.sent.length(), 3)
+  assert_eq(s.sent.at(0), b'\xA5')
+  assert_eq(s.sent.at(1), b'\x5A')
+  assert_eq(s.sent.at(2), b'\x00')
+}
+
+///|
+test "mock: SPI 接收缓冲为空时 read_byte 返回 None 而不是阻塞" {
+  let s = MockSpi::MockSpi()
+  assert_true(s.read_byte() is None)
+  s.inbox = [b'\x11']
+  match s.read_byte() {
+    Some(byte) => assert_eq(byte, b'\x11')
+    None => assert_true(false)
+  }
+  assert_true(s.read_byte() is None)
+}
+
+///|
+test "mock: SPI 的 select / deselect 被记录" {
+  let s = MockSpi::MockSpi()
+  assert_true(!s.selected)
+  s.select()
+  assert_true(s.selected)
+  s.deselect()
+  assert_true(!s.selected)
+}
+
+///|
+test "mock: SPI 的 transfer 就地回填缓冲区" {
+  let s = MockSpi::MockSpi()
+  s.inbox = [b'\x01', b'\x02']
+  let buf = [b'\xAA', b'\xBB']
+  s.transfer(buf)
+  assert_eq(buf.at(0), b'\x01')
+  assert_eq(buf.at(1), b'\x02')
+}
+
+///|
+test "mock: SPI 的 read 只填进实际收到的字节" {
+  let s = MockSpi::MockSpi()
+  s.inbox = [b'\x07']
+  let buf = [b'\x00', b'\x00']
+  s.read(buf)
+  assert_eq(buf.at(0), b'\x07')
+  assert_eq(buf.at(1), b'\x00')
+}

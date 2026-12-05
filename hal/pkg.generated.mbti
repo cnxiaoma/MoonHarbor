@@ -94,7 +94,9 @@ pub(open) trait Spi {
   fn configure(Self, SpiConfig) -> Unit
   fn select(Self) -> Unit
   fn deselect(Self) -> Unit
+  fn write_byte(Self, Byte) -> Unit
   fn write(Self, Array[Byte]) -> Unit
+  fn read_byte(Self) -> Byte?
   fn read(Self, Array[Byte]) -> Unit
   fn transfer(Self, Array[Byte]) -> Unit
 }

@@ -92,3 +92,47 @@ test "自动重装值比计数值少一" {
   assert_eq(@gd32vf103.autoreload_value(1), 0)
   assert_eq(@gd32vf103.autoreload_value(0), 0)
 }
+
+///|
+test "SPI 分频字段对应 2 的幂次除数" {
+  assert_eq(@gd32vf103.prescale_divisor(0), 2)
+  assert_eq(@gd32vf103.prescale_divisor(1), 4)
+  assert_eq(@gd32vf103.prescale_divisor(2), 8)
+  assert_eq(@gd32vf103.prescale_divisor(7), 256)
+}
+
+///|
+test "SPI 分频字段换算出的 SCK 频率" {
+  // 108 MHz / 8 = 13.5 MHz
+  assert_eq(@gd32vf103.sck_hz(108000000, 2), 13500000)
+  assert_eq(@gd32vf103.sck_hz(108000000, 0), 54000000)
+  assert_eq(@gd32vf103.sck_hz(108000000, 7), 421875)
+}
+
+///|
+test "SPI 分频选择命中误差最小的一档" {
+  // 13.5 MHz 在 108 MHz 总线上正好是 /8，也就是字段 2
+  assert_eq(@gd32vf103.clock_divider(108000000, 13500000), 2)
+  // 6.75 MHz -> /16，字段 3
+  assert_eq(@gd32vf103.clock_divider(108000000, 6750000), 3)
+  // 1 MHz 只能落在 /128（843.75 kHz）或 /64（1.6875 MHz），
+  // 前者更近，字段 6
+  assert_eq(@gd32vf103.clock_divider(108000000, 1000000), 6)
+  // 目标高于总线时钟时取最快的一档
+  assert_eq(@gd32vf103.clock_divider(108000000, 200000000), 0)
+}
+
+///|
+test "SPI mode 转成 CKPH / CKPL 位" {
+  // mode 0: CPOL=0 CPHA=0 -> 两个位都是 0
+  assert_eq(@gd32vf103.mode_bits(0), 0)
+  // mode 1: CPHA=1 -> bit 0
+  assert_eq(@gd32vf103.mode_bits(1), 1)
+  // mode 2: CPOL=1 -> bit 1
+  assert_eq(@gd32vf103.mode_bits(2), 2)
+  // mode 3: CPOL=1 CPHA=1 -> 两个位都是 1
+  assert_eq(@gd32vf103.mode_bits(3), 3)
+  // 越界的 mode 被截断到低两位
+  assert_eq(@gd32vf103.mode_bits(7), 3)
+  assert_eq(@gd32vf103.mode_bits(4), 0)
+}
