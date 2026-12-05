@@ -1,0 +1,120 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cnxiaoma/moonharbor/hal"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror HalError {
+  InvalidPin
+  InvalidConfig
+  Timeout
+  NotSupported
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum GpioPort {
+  A
+  B
+  C
+  D
+  E
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Parity {
+  None
+  Even
+  Odd
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PinLevel {
+  Low
+  High
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PinMode {
+  Input
+  InputPullUp
+  InputPullDown
+  Output
+  OutputOpenDrain
+  AlternatePushPull
+  AlternateOpenDrain
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SpiConfig {
+  clock_hz : Int32
+  mode : Int32
+}
+pub fn SpiConfig::SpiConfig(Int32, Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TimerConfig {
+  period_ms : Int32
+  mode : TimerMode
+}
+pub fn TimerConfig::TimerConfig(Int32, TimerMode) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TimerMode {
+  OneShot
+  Periodic
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct UartConfig {
+  baud : Int32
+  data_bits : Int32
+  stop_bits : Int32
+  parity : Parity
+}
+pub fn UartConfig::UartConfig(Int32, Int32, Int32, Parity) -> Self
+
+// Type aliases
+
+// Traits
+pub(open) trait GpioPin {
+  fn configure(Self, PinMode) -> Unit
+  fn set_high(Self) -> Unit
+  fn set_low(Self) -> Unit
+  fn toggle(Self) -> Unit
+  fn is_high(Self) -> Bool
+}
+
+pub(open) trait Spi {
+  fn configure(Self, SpiConfig) -> Unit
+  fn select(Self) -> Unit
+  fn deselect(Self) -> Unit
+  fn write(Self, Array[Byte]) -> Unit
+  fn read(Self, Array[Byte]) -> Unit
+  fn transfer(Self, Array[Byte]) -> Unit
+}
+
+pub(open) trait Timer {
+  fn configure(Self, TimerConfig) -> Unit
+  fn start(Self) -> Unit
+  fn stop(Self) -> Unit
+  fn reset(Self) -> Unit
+  fn elapsed_ms(Self) -> Int32
+}
+
+pub(open) trait TimerExpiry {
+  fn on_expire(Self) -> Unit
+}
+
+pub(open) trait Uart {
+  fn configure(Self, UartConfig) -> Unit
+  fn write_byte(Self, Byte) -> Unit
+  fn write_bytes(Self, Array[Byte]) -> Unit
+  fn read_byte(Self) -> Byte?
+  fn flush(Self) -> Unit
+}
