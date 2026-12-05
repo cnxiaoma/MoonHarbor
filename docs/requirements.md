@@ -50,15 +50,22 @@ L0  FFI 声明     hal/gd32vf103/           extern "C" 声明
 依赖方向单向、无环：
 
 ```
-cmd/firmware  ──▶  hal/gd32vf103  ──▶  hal
+cmd/firmware  ──▶  drivers/st7735s  ──▶  hal
+       │                                  ▲
+       └──────────▶  hal/gd32vf103  ──────┘
 ```
 
 | 模块 | 职责 | 不做什么 | 依赖 |
 |------|------|---------|------|
 | `hal` | trait、核心类型、通用纯逻辑 | 不含寄存器、FFI、分配 | 无 |
 | `hal/gd32vf103` | GD32VF103 的 trait 实现与位域换算 | 不含应用逻辑 | `hal` |
-| `cmd/firmware` | 示例应用 | 只用 trait，不直接碰寄存器 | `hal`、`hal/gd32vf103` |
+| `drivers/st7735s` | 屏控芯片协议（只依赖 trait） | 不含任何芯片信息 | `hal` |
+| `cmd/firmware` | 示例应用 | 只用 trait，不直接碰寄存器 | `hal`、`hal/gd32vf103`、`drivers/st7735s` |
 | `platform/src` | 裸机平台与寄存器级驱动 | 不知道 MoonBit 存在 | 无 |
+
+`drivers/st7735s` 是这套分层的一个实证：它是**设备驱动**而不是芯片驱动，
+只声明自己需要 `Spi` / `GpioPin` / `Delay` 三个 trait，因此换 MCU 时
+只需要写新的 backend，屏控协议一个字都不用改。
 
 ## 5. 设计规则
 
@@ -117,11 +124,22 @@ pub(open) trait Spi {
   fn configure(Self, SpiConfig) -> Unit
   fn select(Self) -> Unit
   fn deselect(Self) -> Unit
+  fn write_byte(Self, Byte) -> Unit
   fn write(Self, Array[Byte]) -> Unit
+  fn read_byte(Self) -> Byte?
   fn read(Self, Array[Byte]) -> Unit
   fn transfer(Self, Array[Byte]) -> Unit
 }
+
+// 初始化序列里必须等待的外设（ST7735S 的 Sleep Out 之后要等 120 ms）
+pub(open) trait Delay {
+  fn delay_ms(Self, Int) -> Unit
+}
 ```
+
+单字节接口（`write_byte` / `read_byte`）是给命令式设备准备的：屏控芯片
+收发的是一串命令和数据字节，调用方多半不想为了发一个字节就去分配一个
+数组。
 
 ### 6.2 `hal/gd32vf103` 包
 
@@ -146,6 +164,14 @@ pub extend Gd32Timer with Timer::{configure, start, stop, reset, elapsed_ms}
 pub fn set_timer_handler(handler : FuncRef[() -> Unit]) -> Unit
 pub fn timer_ticks() -> UInt
 
+pub struct Gd32Spi { base: UInt }
+pub fn Gd32Spi::spi0() -> Gd32Spi                 // SPI0 (APB2, PA5/PA6/PA7)
+pub impl Spi for Gd32Spi with fn configure(self, config) { ... }
+pub extend Gd32Spi with Spi::{configure, select, deselect, write_byte, write, read_byte, read, transfer}
+
+pub struct Gd32Delay {}
+pub impl Delay for Gd32Delay with fn delay_ms(self, ms) { ... }
+
 // 时间基准
 pub fn millis() -> UInt
 pub fn delay_ms(Int) -> Unit
@@ -159,7 +185,27 @@ pub fn stop_bits_code(Int) -> UInt
 pub fn parity_code(Parity) -> UInt
 pub fn period_ticks(Int) -> Int
 pub fn autoreload_value(Int) -> Int
+pub fn prescale_divisor(Int) -> Int                  // SPI 分频字段 -> 除数
+pub fn sck_hz(Int, Int) -> Int                       // 分频字段 -> SCK 频率
+pub fn clock_divider(Int, Int) -> Int                // 目标频率 -> 分频字段
+pub fn mode_bits(Int) -> UInt                        // SPI mode -> CKPH / CKPL 位
 ```
+
+### 6.3 `drivers/st7735s` 包（设备驱动，只依赖 trait）
+
+```moonbit
+pub struct St7735s[S, P, D] { spi: S, dc: P, rst: P, cs: P, delay: D }
+pub fn[S, P, D] St7735s::St7735s(S, P, P, P, D) -> St7735s[S, P, D]
+
+pub fn[S : Spi, P : GpioPin, D : Delay] St7735s::setup(self) -> Unit
+pub fn[S : Spi, P : GpioPin, D] St7735s::fill(self, x1, x2, y1, y2, rgb) -> Unit
+pub fn[S : Spi, P : GpioPin, D] St7735s::draw_char(self, x, y, ch, fg, bg) -> Unit
+pub fn[S : Spi, P : GpioPin, D] St7735s::draw_text(self, x, y, text, fg, bg) -> Unit
+pub fn glyph_index(Byte) -> Int
+```
+
+字号为 8x16，覆盖 `' '` 到 `'~'`；字模数据来自 Sipeed 的
+`Longan_GD32VF_examples`（Apache-2.0）。详见 [display.md](display.md)。
 
 ## 7. 验证
 
@@ -167,11 +213,14 @@ pub fn autoreload_value(Int) -> Int
 - 模拟器冒烟：`make run-qemu`（详见 [qemu.md](qemu.md)）
 - 中断路径的寄存器级说明：详见 [interrupts.md](interrupts.md)（ECLIC 在 QEMU
   里没有模型，只能逐条对照 vendor 参考实现 + 真机确认）
+- 屏控协议的寄存器级说明：详见 [display.md](display.md)（QEMU 没有 SPI 模型与
+  显示器，协议靠宿主单测逐字节验证，画面只能真机看）
 
 - `moon check`（全模块）与 `moon fmt` 无告警
-- `moon test hal --target native`、`moon test hal/gd32vf103 --target native` 全绿
+- `moon test hal --target native`、`moon test hal/gd32vf103 --target native`、
+  `moon test drivers/st7735s --target native` 全绿
 - `make firmware` 链接成功、固件体积在预算内、`nm -u` 无未定义符号
-- 真机：烧录后串口出现预期日志，LED 按预期闪烁
+- 真机：烧录后串口出现预期日志，LED 按预期闪烁，屏幕显示预期内容
 
 ## 8. 里程碑
 
@@ -180,5 +229,5 @@ pub fn autoreload_value(Int) -> Int
 | M1 | 裸机地基：工具链、链接脚本、启动代码、UART 控制台 | ✅ 已合入 |
 | M2 | HAL trait 层 + GD32VF103 GPIO backend + 点灯示例 | ✅ 已合入 |
 | M3 | UART / Timer backend 与中断周期验证 | ✅ 已合入 |
-| M4 | SPI backend 与 OLED 示例 | 待开始 |
+| M4 | SPI backend 与 OLED 示例 | ✅ 已合入 |
 | M5 | README、CI、发布到 mooncakes.io | 待开始 |
