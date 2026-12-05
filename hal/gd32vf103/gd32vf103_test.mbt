@@ -58,3 +58,37 @@ test "Gd32Pin 记录端口、引脚与极性" {
   assert_true(led.is_active_low())
   assert_eq(led.pin(), 1)
 }
+
+///|
+test "串口位域编码与官方手册一致" {
+  // USART_CTL0.WL：0 是 8 位字长，1 是 9 位
+  assert_eq(@gd32vf103.data_bits_code(8), 0)
+  assert_eq(@gd32vf103.data_bits_code(9), 1)
+  // USART_CTL1.STB：00 是 1 个停止位，01 是 2 个
+  assert_eq(@gd32vf103.stop_bits_code(1), 0)
+  assert_eq(@gd32vf103.stop_bits_code(2), 1)
+  // 校验编码与平台的 MH_UART_PARITY_* 对齐
+  assert_eq(@gd32vf103.parity_code(@hal.Parity::None), 0)
+  assert_eq(@gd32vf103.parity_code(@hal.Parity::Even), 1)
+  assert_eq(@gd32vf103.parity_code(@hal.Parity::Odd), 2)
+}
+
+///|
+test "定时器计数频率与周期换算" {
+  // 108 MHz / (PSC + 1) = 10 kHz
+  assert_eq(
+    108000000 / (@gd32vf103.TIMER_PRESCALER + 1),
+    @gd32vf103.TIMER_TICK_HZ,
+  )
+  assert_eq(@gd32vf103.TIMER_TICK_HZ, 10000)
+  assert_eq(@gd32vf103.TIMER_TICKS_PER_MS, 10)
+  assert_eq(@gd32vf103.period_ticks(1), 10)
+  assert_eq(@gd32vf103.period_ticks(100), 1000)
+}
+
+///|
+test "自动重装值比计数值少一" {
+  assert_eq(@gd32vf103.autoreload_value(1000), 999)
+  assert_eq(@gd32vf103.autoreload_value(1), 0)
+  assert_eq(@gd32vf103.autoreload_value(0), 0)
+}

@@ -137,6 +137,15 @@ pub fn Gd32Uart::console() -> Gd32Uart                // USART0 (PA9/PA10)
 pub impl Uart for Gd32Uart with fn configure(self, config) { ... }
 pub extend Gd32Uart with Uart::{configure, write_byte, write_bytes, read_byte, flush}
 
+pub struct Gd32Timer { base: UInt, irq: UInt }
+pub fn Gd32Timer::timer0() -> Gd32Timer              // TIMER0 (APB2, 源 44)
+pub impl Timer for Gd32Timer with fn configure(self, config) { ... }
+pub extend Gd32Timer with Timer::{configure, start, stop, reset, elapsed_ms}
+
+// 到期回调：MoonBit 的 FFI 回调必须是无捕获闭包，只能靠包级全局状态
+pub fn set_timer_handler(handler : FuncRef[() -> Unit]) -> Unit
+pub fn timer_ticks() -> UInt
+
 // 时间基准
 pub fn millis() -> UInt
 pub fn delay_ms(Int) -> Unit
@@ -148,12 +157,16 @@ pub fn pin_is_valid(GpioPort, Int) -> Bool
 pub fn data_bits_code(Int) -> UInt
 pub fn stop_bits_code(Int) -> UInt
 pub fn parity_code(Parity) -> UInt
+pub fn period_ticks(Int) -> Int
+pub fn autoreload_value(Int) -> Int
 ```
 
 ## 7. 验证
 
 - 宿主单测：`make test`
 - 模拟器冒烟：`make run-qemu`（详见 [qemu.md](qemu.md)）
+- 中断路径的寄存器级说明：详见 [interrupts.md](interrupts.md)（ECLIC 在 QEMU
+  里没有模型，只能逐条对照 vendor 参考实现 + 真机确认）
 
 - `moon check`（全模块）与 `moon fmt` 无告警
 - `moon test hal --target native`、`moon test hal/gd32vf103 --target native` 全绿
@@ -165,7 +178,7 @@ pub fn parity_code(Parity) -> UInt
 | 阶段 | 内容 | 状态 |
 |------|------|------|
 | M1 | 裸机地基：工具链、链接脚本、启动代码、UART 控制台 | ✅ 已合入 |
-| M2 | HAL trait 层 + GD32VF103 GPIO backend + 点灯示例 | 进行中 |
-| M3 | UART / Timer backend 与中断周期验证 | 待开始 |
+| M2 | HAL trait 层 + GD32VF103 GPIO backend + 点灯示例 | ✅ 已合入 |
+| M3 | UART / Timer backend 与中断周期验证 | ✅ 已合入 |
 | M4 | SPI backend 与 OLED 示例 | 待开始 |
 | M5 | README、CI、发布到 mooncakes.io | 待开始 |

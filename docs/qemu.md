@@ -101,6 +101,13 @@ Because the shadow is ordinary RAM, the register values the driver wrote
 can be read back after the run — which is what turns "the firmware did not
 crash" into "the driver computed exactly the right bits".
 
+The timer works the same way: TIMER0 lives at `0x40012C00`, so its shadow
+is at `0x80212C00` and the report at the end of the run prints `PSC`,
+`CAR` and `DMAINTEN`. Those three values pin down the period arithmetic —
+the prescaler that divides 108 MHz down to 10 kHz and the auto reload value
+that encodes the period — so a mistake in the timer setup shows up as a
+failed assertion instead of as "nothing happened".
+
 Note the limits of the shadow: it is plain memory, not a register model. The
 GD32 bit-operation registers (`GPIO_BOP`, `GPIO_BC`) do not accumulate the
 way the real silicon does, so the shadow shows the **last** value written
@@ -206,7 +213,8 @@ install `gdb-multiarch` if you want to use this.
 | USART0 baud rate and timing | | yes |
 | RCU clock tree (HXTAL → PLL → 108 MHz) | | yes |
 | Electrical behaviour of the pins | | yes |
-| ECLIC interrupts (M3) | | yes |
+| TIMER0 register programming (prescaler, auto reload) | yes | |
+| ECLIC interrupts: the entry, the claim, the callback | | yes |
 
 In short: QEMU proves the CPU side. The silicon side is still the board's
 job.
@@ -229,3 +237,4 @@ The QEMU run needs no hardware, so it makes a good pull-request gate:
 | Firmware hangs with no output | a trap before the console is up | check `mh_trap_cause` / `mh_trap_epc`, or run with `-d int` |
 | `Illegal instruction` right at the start | a Nuclei-only CSR is still being written | it must be inside `#ifndef MH_QEMU` in `startup.S` |
 | Firmware exits immediately | `-bios none` missing, so OpenSBI ran instead | add `-bios none` |
+| The tick count stays at zero | QEMU has no ECLIC, so no interrupt can fire | expected; only the board can show the interrupt path |

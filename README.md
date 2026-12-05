@@ -8,13 +8,15 @@ The goal is *change the chip, not the application*: application code talks to
 them. The architecture is deliberately open to more MCUs - CH32 and other
 GD32V families are expected to follow.
 
-> **Status: M1 (bare-metal foundation) and M2 (HAL traits + GPIO) done.**
+> **Status: M1 (bare-metal foundation), M2 (HAL traits + GPIO) and M3
+> (UART + Timer with real interrupts) done.**
 > The toolchain, linker script, startup code and a freestanding runtime are
 > working and the firmware cross-compiles cleanly. The portable HAL layer
 > (`GpioPin` / `Uart` / `Timer` / `Spi`) is defined, the GD32VF103 GPIO
-> backend drives the on-board RGB LED, and 10 host-side unit tests cover the
-> trait contract and the chip-specific bit math. UART / Timer / SPI backends
-> land in M3-M4.
+> backend drives the on-board RGB LED, the UART backend echoes what it
+> receives, and the timer backend runs on the Nuclei ECLIC interrupt path.
+> 19 host-side unit tests cover the trait contract and the chip-specific bit
+> math. The SPI backend lands in M4.
 
 ## Target
 

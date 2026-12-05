@@ -81,3 +81,213 @@ test "配置结构体保留调用方给的参数" {
   assert_eq(spi.clock_hz, 1000000)
   assert_eq(spi.mode, 0)
 }
+
+///| 一个假的串口，用来把 Uart 的行为契约固定下来。
+
+///|
+
+///| 重点是「接收缓冲为空时返回 None，不阻塞等待」这条语义：真机上没有数据
+
+///|
+
+///|
+/// 时读寄存器必须立刻返回，而不是把 CPU 卡在那里。
+priv struct MockUart {
+  mut config : @hal.UartConfig
+  sent : Array[Byte]
+  mut inbox : Array[Byte]
+  mut inbox_pos : Int32
+  mut flushed : Bool
+}
+
+///|
+fn MockUart::MockUart() -> MockUart {
+  MockUart::{
+    config: @hal.UartConfig::UartConfig(115200, 8, 1, @hal.Parity::None),
+    sent: Array::make(0, b'\x00'),
+    inbox: Array::make(0, b'\x00'),
+    inbox_pos: 0,
+    flushed: false,
+  }
+}
+
+///|
+impl @hal.Uart for MockUart with fn configure(self, config : @hal.UartConfig) {
+  self.config = config
+}
+
+///|
+impl @hal.Uart for MockUart with fn write_byte(self, byte : Byte) {
+  self.sent.push(byte)
+}
+
+///|
+impl @hal.Uart for MockUart with fn write_bytes(self, buf : Array[Byte]) {
+  let mut i = 0
+  while i < buf.length() {
+    self.sent.push(buf.at(i))
+    i = i + 1
+  }
+}
+
+///|
+impl @hal.Uart for MockUart with fn read_byte(self) -> Byte? {
+  if self.inbox_pos >= self.inbox.length() {
+    None
+  } else {
+    let byte = self.inbox.at(self.inbox_pos)
+    self.inbox_pos = self.inbox_pos + 1
+    Some(byte)
+  }
+}
+
+///|
+impl @hal.Uart for MockUart with fn flush(self) {
+  self.flushed = true
+}
+
+///|
+/// 一个假的定时器，用来把 Timer 的行为契约固定下来。
+priv struct MockTimer {
+  mut config : @hal.TimerConfig
+  mut running : Bool
+  mut elapsed : Int32
+}
+
+///|
+fn MockTimer::MockTimer() -> MockTimer {
+  MockTimer::{
+    config: @hal.TimerConfig::TimerConfig(0, @hal.TimerMode::Periodic),
+    running: false,
+    elapsed: 0,
+  }
+}
+
+///|
+impl @hal.Timer for MockTimer with fn configure(self, config : @hal.TimerConfig) {
+  self.config = config
+}
+
+///|
+impl @hal.Timer for MockTimer with fn start(self) {
+  self.running = true
+  self.elapsed = 0
+}
+
+///|
+impl @hal.Timer for MockTimer with fn stop(self) {
+  self.running = false
+}
+
+///|
+impl @hal.Timer for MockTimer with fn reset(self) {
+  self.elapsed = 0
+}
+
+///|
+impl @hal.Timer for MockTimer with fn elapsed_ms(self) -> Int32 {
+  self.elapsed
+}
+
+///|
+/// 一个假的到期接收者，用来验证 TimerExpiry 的契约。
+priv struct MockExpiry {
+  mut count : Int32
+}
+
+///|
+fn MockExpiry::MockExpiry() -> MockExpiry {
+  MockExpiry::{ count: 0, }
+}
+
+///|
+impl @hal.TimerExpiry for MockExpiry with fn on_expire(self) {
+  self.count = self.count + 1
+}
+
+///|
+
+///|
+/// 把 trait 方法提升成普通方法语法，测试里写起来更顺。
+extend MockUart with @hal.Uart::{
+  configure,
+  write_byte,
+  write_bytes,
+  read_byte,
+  flush,
+}
+
+///|
+extend MockTimer with @hal.Timer::{configure, start, stop, reset, elapsed_ms}
+
+///|
+extend MockExpiry with @hal.TimerExpiry::{on_expire}
+
+///|
+test "mock: 串口按顺序送出写入的字节" {
+  let u = MockUart::MockUart()
+  u.write_byte(b'a')
+  u.write_byte(b'b')
+  assert_eq(u.sent.length(), 2)
+  assert_eq(u.sent.at(0), b'a')
+  assert_eq(u.sent.at(1), b'b')
+}
+
+///|
+test "mock: write_bytes 一次送出整个缓冲区" {
+  let u = MockUart::MockUart()
+  u.write_bytes([b'h', b'i'])
+  assert_eq(u.sent.length(), 2)
+  assert_eq(u.sent.at(0), b'h')
+  assert_eq(u.sent.at(1), b'i')
+}
+
+///|
+test "mock: 接收缓冲为空时 read_byte 返回 None 而不是阻塞" {
+  let u = MockUart::MockUart()
+  assert_true(u.read_byte() is None)
+  u.inbox = [b'x']
+  match u.read_byte() {
+    Some(byte) => assert_eq(byte, b'x')
+    None => assert_true(false)
+  }
+  assert_true(u.read_byte() is None)
+}
+
+///|
+test "mock: configure 记录下串口配置，flush 被记录" {
+  let u = MockUart::MockUart()
+  u.configure(@hal.UartConfig::UartConfig(9600, 9, 2, @hal.Parity::Odd))
+  assert_eq(u.config.baud, 9600)
+  assert_eq(u.config.data_bits, 9)
+  assert_eq(u.config.stop_bits, 2)
+  assert_true(u.config.parity == @hal.Parity::Odd)
+  assert_true(!u.flushed)
+  u.flush()
+  assert_true(u.flushed)
+}
+
+///|
+test "mock: 定时器的生命周期与 elapsed_ms" {
+  let t = MockTimer::MockTimer()
+  t.configure(@hal.TimerConfig::TimerConfig(10, @hal.TimerMode::OneShot))
+  assert_eq(t.config.period_ms, 10)
+  assert_true(t.config.mode == @hal.TimerMode::OneShot)
+  assert_true(!t.running)
+  t.start()
+  assert_true(t.running)
+  t.elapsed = 42
+  assert_eq(t.elapsed_ms(), 42)
+  t.reset()
+  assert_eq(t.elapsed_ms(), 0)
+  t.stop()
+  assert_true(!t.running)
+}
+
+///|
+test "mock: 到期回调每次都把计数加一" {
+  let e = MockExpiry::MockExpiry()
+  e.on_expire()
+  e.on_expire()
+  assert_eq(e.count, 2)
+}
