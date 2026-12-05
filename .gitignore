@@ -1,0 +1,16 @@
+# Agent 私有工作区（全部内容不提交，见 flowstate fst-workplace）
+.agent-workplace/
+
+# MoonBit / build outputs
+_build/
+target/
+.moon/
+.mooncakes/
+.moonagent/
+
+# Host artefacts
+.DS_Store
+*.o
+*.elf
+*.bin
+*.map
