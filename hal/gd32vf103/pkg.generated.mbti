@@ -55,6 +55,11 @@ pub fn timer_ticks() -> UInt32
 // Errors
 
 // Types and methods
+pub struct Gd32Delay {
+}
+pub fn Gd32Delay::Gd32Delay() -> Self
+pub impl @hal.Delay for Gd32Delay
+
 pub struct Gd32Pin {
   port : @hal.GpioPort
   index : Int32

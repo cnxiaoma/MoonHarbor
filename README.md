@@ -9,15 +9,17 @@ them. The architecture is deliberately open to more MCUs - CH32 and other
 GD32V families are expected to follow.
 
 > **Status: M1 (bare-metal foundation), M2 (HAL traits + GPIO), M3
-> (UART + Timer with real interrupts) and M4 (SPI backend) done.**
+> (UART + Timer with real interrupts) and M4 (SPI + ST7735S display) done.**
 > The toolchain, linker script, startup code and a freestanding runtime are
 > working and the firmware cross-compiles cleanly. The portable HAL layer
-> (`GpioPin` / `Uart` / `Timer` / `Spi`) is defined, the GD32VF103 GPIO
-> backend drives the on-board RGB LED, the UART backend echoes what it
-> receives, the timer backend runs on the Nuclei ECLIC interrupt path, and
-> the SPI backend drives SPI0 in all four clock modes.
-> 29 host-side unit tests cover the trait contract and the chip-specific bit
-> math. The ST7735S display example is the second half of M4.
+> (`GpioPin` / `Uart` / `Timer` / `Spi` / `Delay`) is defined, the
+> GD32VF103 GPIO backend drives the on-board RGB LED, the UART backend echoes
+> what it receives, the timer backend runs on the Nuclei ECLIC interrupt
+> path, and the SPI backend drives SPI0 in all four clock modes.
+> The ST7735S display driver sits *above* the HAL: it is written against the
+> traits only, so it would run on any chip that implements them.
+> 37 host-side unit tests cover the trait contract, the chip-specific bit
+> math and the display protocol byte for byte.
 
 ## Target
 
@@ -31,6 +33,7 @@ GD32V families are expected to follow.
 | Console | USART0, PA9 (TX) / PA10 (RX), 115200 8-N-1 |
 | RGB LED | PC13 (red), PA1 (green), PA2 (blue) - **low active** |
 | SPI0 | PA5 (SCK), PA6 (MISO), PA7 (MOSI), master, modes 0-3 |
+| Display | ST7735S, 160x80, 18 bit colour, SPI0 mode 3 @ 13.5 MHz |
 | Clock | 8 MHz HXTAL -> PLL x27 -> 108 MHz (AHB 108, APB1 54, APB2 108) |
 | License | Apache-2.0 |
 
@@ -85,14 +88,24 @@ electrical behaviour of the pins. Those still need the physical board.
 QEMU by hand, how to inspect the peripheral shadow and what the assertions
 mean.
 
+### Display
+
+The on-board ST7735S panel is driven by `drivers/st7735s`, a driver written
+against the HAL traits only (`Spi`, `GpioPin`, `Delay`) — it never
+mentions GD32, so porting it to another MCU means writing a new backend, not
+touching the display code.
+
+**Full guide: [docs/display.md](docs/display.md)** — the wiring, the protocol
+details, the GRAM offsets and what the tests pin down.
+
 ### Verification status
 
 | Check | How | Status |
 |---|---|---|
 | Cross-compiles for rv32imac/ilp32 | `make firmware` | ✅ reproducible from a clean tree (~5 s) |
-| Image layout fits the part | `make size` | ✅ 17.4 KB of 128 KB flash, stack at the top of the 32 KB SRAM |
+| Image layout fits the part | `make size` | ✅ 23.0 KB of 128 KB flash, stack at the top of the 32 KB SRAM |
 | Vector table at the reset address | `readelf -S` | ✅ `.init` at `0x08000000`, `j _start` in slot 0 |
 | Self-contained binary | `nm -u` | ✅ no undefined symbols |
-| HAL contracts hold | `make test` | ✅ 29 host-side unit tests, no hardware needed |
+| HAL contracts hold | `make test` | ✅ 37 host-side unit tests, no hardware needed |
 | Firmware runs on an emulated CPU | `make run-qemu` | ✅ console output and GPIO register contents checked |
 | Output on the serial console | `make flash` + a board | ⏳ needs the physical board |

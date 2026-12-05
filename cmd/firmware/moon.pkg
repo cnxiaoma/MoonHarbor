@@ -1,6 +1,7 @@
 import {
   "cnxiaoma/moonharbor/hal",
   "cnxiaoma/moonharbor/hal/gd32vf103" @gd32,
+  "cnxiaoma/moonharbor/drivers/st7735s",
 }
 
 pkgtype(kind: "executable")

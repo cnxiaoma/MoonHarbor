@@ -27,3 +27,17 @@ pub fn delay_ms(ms : Int32) -> Unit {
   }
   mh_delay_ms(ms.reinterpret_as_uint())
 }
+
+///|
+/// GD32VF103 的延时源，包装成 @hal.Delay trait。
+pub struct Gd32Delay {}
+
+///|
+pub fn Gd32Delay::Gd32Delay() -> Gd32Delay {
+  Gd32Delay::{ }
+}
+
+///|
+pub impl @hal.Delay for Gd32Delay with fn delay_ms(_self, ms : Int32) {
+  delay_ms(ms)
+}

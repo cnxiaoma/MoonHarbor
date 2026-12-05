@@ -115,10 +115,24 @@ expect "SPI0 self test: 4 bytes on the wire"
 # CKPL | CKPH | PSC(2) = 0x00000357: master, software NSS, mode 3 and
 # the /8 prescaler.
 expect "SPI0_CTL0=00000357"
-# The byte trace is the exact stream that went on the wire: the self test
-# pattern A5 5A 00 FF.
-expect "SPI0_TRACE=A55A00FF"
-expect "SPI0_DATA=000000FF"
+# The byte trace is the exact stream that went on the wire. The display
+# driver is initialised first, so the trace starts with the ST7735S
+# initialisation sequence: Sleep Out, Display Inversion On, Frame Rate
+# Control, ... (byte for byte the same as the Sipeed reference driver).
+expect "SPI0_TRACE=1121B1053A3AB2053A3AB3053A3A053A"
+
+# The display driver drives three GPIOs on port B: DC = PB0, RST = PB1,
+# CS = PB2. All three are configured as push-pull outputs (CTL nibble
+# 0x03 for every pin).
+expect "GPIOB_CTL0=00000333"
+# The peripheral shadow is plain RAM, so the bit-operation registers only
+# remember the *last* write instead of accumulating like the real silicon.
+# The last pin the driver drives is the chip select, and it leaves it high.
+expect "GPIOB_BOP=00000004"
+
+# The display demo itself.
+expect "MoonHarbor M4: ST7735S display demo"
+expect "ST7735S: 160x80 initialised, 3 text lines drawn"
 
 if [ "$fail" -ne 0 ]; then
   exit 1

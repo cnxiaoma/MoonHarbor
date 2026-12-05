@@ -13,6 +13,7 @@
 #include "moonharbor_bare.h"
 
 #define MH_QEMU_GPIOA_SHADOW (MH_PERIPH_SHADOW_BASE + 0x10800u)
+#define MH_QEMU_GPIOB_SHADOW (MH_PERIPH_SHADOW_BASE + 0x10C00u)
 #define MH_QEMU_GPIOC_SHADOW (MH_PERIPH_SHADOW_BASE + 0x11000u)
 #define MH_QEMU_TIMER0_SHADOW (MH_PERIPH_SHADOW_BASE + 0x12C00u)
 #define MH_QEMU_SPI0_SHADOW (MH_PERIPH_SHADOW_BASE + 0x13000u)
@@ -98,6 +99,7 @@ static void report_spi_trace(void) {
 
 void mh_platform_exit(void) {
   report_port("GPIOA", MH_QEMU_GPIOA_SHADOW);
+  report_port("GPIOB", MH_QEMU_GPIOB_SHADOW);
   report_port("GPIOC", MH_QEMU_GPIOC_SHADOW);
   report_timer();
   report_spi();

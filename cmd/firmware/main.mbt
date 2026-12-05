@@ -54,18 +54,43 @@ fn on_timer_expire() -> Unit {
 
 ///|
 /// 把算好的值写进寄存器。
-fn spi_demo() -> Unit {
-  let target = 13500000
-  let psc = @gd32.clock_divider(@gd32.SPI_BUS_HZ, target)
-  let spi = @gd32.Gd32Spi::spi0()
-  spi.configure(@hal.SpiConfig::SpiConfig(target, 3))
-  println("MoonHarbor M4: SPI0 trait demo")
-  println("SPI0 psc field: " + psc.to_string())
-  println("SPI0 sck hz: " + @gd32.sck_hz(@gd32.SPI_BUS_HZ, psc).to_string())
+fn spi_demo(spi : @gd32.Gd32Spi) -> Unit {
   spi.select()
   spi.write([b'\xA5', b'\x5A', b'\x00', b'\xFF'])
   spi.deselect()
   println("SPI0 self test: 4 bytes on the wire")
+}
+
+///| 显示演示：在 ST7735S 上画背景和几行文字。
+
+///|
+
+///| 屏控驱动只依赖 hal 的三个 trait，换芯片时只要换 backend，这里的代码不用
+
+///|
+
+///|
+/// 动。只有「哪根线接到哪个脚」是板级信息，所以接线放在这一层。
+fn display_demo(spi : @gd32.Gd32Spi) -> Unit {
+  // Longan Nano 的屏控接线：CS = PB2，DC = PB0，RST = PB1。
+  let dc = @gd32.Gd32Pin::Gd32Pin(@hal.GpioPort::B, 0)
+  let rst = @gd32.Gd32Pin::Gd32Pin(@hal.GpioPort::B, 1)
+  let cs = @gd32.Gd32Pin::Gd32Pin(@hal.GpioPort::B, 2)
+  let lcd = @st7735s.St7735s::St7735s(
+    spi,
+    dc,
+    rst,
+    cs,
+    @gd32.Gd32Delay::Gd32Delay(),
+  )
+  lcd.setup()
+  println("MoonHarbor M4: ST7735S display demo")
+  lcd.fill(0, 159, 0, 79, 0x000000)
+  lcd.fill(0, 159, 0, 3, 0x0000FF)
+  lcd.draw_text(4, 12, "MoonHarbor", 0x00FFFF, 0x000000)
+  lcd.draw_text(4, 32, "GD32VF103 + MoonBit", 0xFFFFFF, 0x000000)
+  lcd.draw_text(4, 52, "SPI mode 3 13.5MHz", 0xFF00FF, 0x000000)
+  println("ST7735S: 160x80 initialised, 3 text lines drawn")
 }
 
 ///|
@@ -132,6 +157,15 @@ fn main {
   println("timer elapsed ms:")
   println(timer.elapsed_ms())
 
-  spi_demo()
+  // M4：SPI0 与 ST7735S 屏。
+  let spi = @gd32.Gd32Spi::spi0()
+  spi.configure(@hal.SpiConfig::SpiConfig(13500000, 3))
+  let psc = @gd32.clock_divider(@gd32.SPI_BUS_HZ, 13500000)
+  println("MoonHarbor M4: SPI0 trait demo")
+  println("SPI0 psc field: " + psc.to_string())
+  println("SPI0 sck hz: " + @gd32.sck_hz(@gd32.SPI_BUS_HZ, psc).to_string())
+  // 屏控初始化在前：它决定 SPI 轨迹里的字节流。
+  display_demo(spi)
+  spi_demo(spi)
   println("MoonHarbor M4 demo finished")
 }

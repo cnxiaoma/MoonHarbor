@@ -82,6 +82,10 @@ pub fn UartConfig::UartConfig(Int32, Int32, Int32, Parity) -> Self
 // Type aliases
 
 // Traits
+pub(open) trait Delay {
+  fn delay_ms(Self, Int32) -> Unit
+}
+
 pub(open) trait GpioPin {
   fn configure(Self, PinMode) -> Unit
   fn set_high(Self) -> Unit

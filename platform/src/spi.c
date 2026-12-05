@@ -24,7 +24,7 @@
  * RAM cell never raises TBE and never clears TRANS on its own, so polling
  * those flags would hang the firmware. The shadow build therefore skips the
  * polling - the register writes themselves stay exactly the same. */
-#define MH_SPI_TRACE_MAX 64
+#define MH_SPI_TRACE_MAX 128
 
 static uint8_t spi_trace_bytes[MH_SPI_TRACE_MAX];
 static uint32_t spi_trace_len;

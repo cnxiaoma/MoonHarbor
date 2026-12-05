@@ -1,0 +1,44 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cnxiaoma/moonharbor/drivers/st7735s"
+
+import {
+  "cnxiaoma/moonharbor/hal",
+}
+
+// Values
+pub const FONT_HEIGHT : Int32 = 16
+
+pub const FONT_WIDTH : Int32 = 8
+
+pub const HEIGHT : Int32 = 80
+
+pub const WIDTH : Int32 = 160
+
+pub const X_OFFSET : Int32 = 1
+
+pub const Y_OFFSET : Int32 = 26
+
+pub fn glyph_index(Byte) -> Int32
+
+// Errors
+
+// Types and methods
+pub struct St7735s[S, P, D] {
+  spi : S
+  dc : P
+  rst : P
+  cs : P
+  delay : D
+}
+pub fn[S, P, D] St7735s::St7735s(S, P, P, P, D) -> Self[S, P, D]
+pub fn[S : @hal.Spi, P : @hal.GpioPin, D] St7735s::command(Self[S, P, D], Byte) -> Unit
+pub fn[S : @hal.Spi, P : @hal.GpioPin, D] St7735s::command4(Self[S, P, D], Byte, Byte, Byte, Byte, Byte) -> Unit
+pub fn[S : @hal.Spi, P : @hal.GpioPin, D] St7735s::draw_char(Self[S, P, D], Int32, Int32, Byte, Int32, Int32) -> Unit
+pub fn[S : @hal.Spi, P : @hal.GpioPin, D] St7735s::draw_text(Self[S, P, D], Int32, Int32, String, Int32, Int32) -> Unit
+pub fn[S : @hal.Spi, P : @hal.GpioPin, D] St7735s::fill(Self[S, P, D], Int32, Int32, Int32, Int32, Int32) -> Unit
+pub fn[S : @hal.Spi, P : @hal.GpioPin, D] St7735s::pixels(Self[S, P, D], Int32, Int32) -> Unit
+pub fn[S : @hal.Spi, P : @hal.GpioPin, D : @hal.Delay] St7735s::setup(Self[S, P, D]) -> Unit
+
+// Type aliases
+
+// Traits
