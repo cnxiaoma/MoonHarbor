@@ -1,0 +1,43 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cnxiaoma/moonharbor/hal/gd32vf103"
+
+import {
+  "cnxiaoma/moonharbor/hal",
+}
+
+// Values
+pub fn ctl_nibble(@hal.PinMode) -> UInt32
+
+pub fn delay_ms(Int32) -> Unit
+
+pub fn gd32_mode(@hal.PinMode) -> UInt32
+
+pub fn pin_is_valid(@hal.GpioPort, Int32) -> Bool
+
+pub fn port_base(@hal.GpioPort) -> UInt32
+
+pub fn port_index(@hal.GpioPort) -> Int32
+
+// Errors
+
+// Types and methods
+pub struct Gd32Pin {
+  port : @hal.GpioPort
+  index : Int32
+  active_low : Bool
+}
+pub fn Gd32Pin::Gd32Pin(@hal.GpioPort, Int32) -> Self
+pub fn Gd32Pin::configure(Self, @hal.PinMode) -> Unit
+pub fn Gd32Pin::is_active_low(Self) -> Bool
+pub fn Gd32Pin::is_high(Self) -> Bool
+pub fn Gd32Pin::led(@hal.GpioPort, Int32) -> Self
+pub fn Gd32Pin::pin(Self) -> Int32
+pub fn Gd32Pin::port(Self) -> @hal.GpioPort
+pub fn Gd32Pin::set_high(Self) -> Unit
+pub fn Gd32Pin::set_low(Self) -> Unit
+pub fn Gd32Pin::toggle(Self) -> Unit
+pub impl @hal.GpioPin for Gd32Pin
+
+// Type aliases
+
+// Traits

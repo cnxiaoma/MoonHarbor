@@ -1,3 +1,8 @@
+import {
+  "cnxiaoma/moonharbor/hal",
+  "cnxiaoma/moonharbor/hal/gd32vf103" @gd32,
+}
+
 pkgtype(kind: "executable")
 
 // The bare-metal toolchain policy (linker script, freestanding runtime,
@@ -9,6 +14,7 @@ pkgtype(kind: "executable")
 //
 // zicsr is required explicitly: CSR instructions were split out of the base
 // ISA in the 20191213 revision, so plain rv32imac no longer assembles them.
+
 options(
   link: {
     "native": {

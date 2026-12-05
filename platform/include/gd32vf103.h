@@ -111,6 +111,8 @@
 #define MH_RCU_APB2EN_PAEN    MH_BIT(2)
 #define MH_RCU_APB2EN_PBEN    MH_BIT(3)
 #define MH_RCU_APB2EN_PCEN    MH_BIT(4)
+#define MH_RCU_APB2EN_PDEN    MH_BIT(5)
+#define MH_RCU_APB2EN_PEEN    MH_BIT(6)
 #define MH_RCU_APB2EN_TIMER0EN MH_BIT(11)
 #define MH_RCU_APB2EN_SPI0EN  MH_BIT(12)
 #define MH_RCU_APB2EN_USART0EN MH_BIT(14)
@@ -126,6 +128,7 @@
 #define MH_GPIO_ISTAT(base) (*(volatile uint32_t *)((base) + 0x08u))
 #define MH_GPIO_OCTL(base)  (*(volatile uint32_t *)((base) + 0x0Cu))
 #define MH_GPIO_BOP(base)   (*(volatile uint32_t *)((base) + 0x10u))
+#define MH_GPIO_BC(base)    (*(volatile uint32_t *)((base) + 0x14u))
 #define MH_GPIO_LOCK(base)  (*(volatile uint32_t *)((base) + 0x18u))
 
 /* Per-pin 4-bit nibble in GPIO_CTL0/CTL1. The vendor library encodes

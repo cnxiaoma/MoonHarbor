@@ -18,6 +18,14 @@ void mh_uart_write_byte(uint8_t byte);
 void mh_uart_write(const char *data, size_t len);
 void mh_uart_puts(const char *s);
 
+/* General GPIO driver. `port` is a GPIO base address, `pin` is 0..15 and
+ * `mode` is one of the MH_GPIO_MODE_* constants. The level arguments are
+ * electrical levels: 1 drives the pin high, 0 drives it low. */
+void mh_gpio_config(uint32_t port, uint32_t pin, uint32_t mode);
+void mh_gpio_write(uint32_t port, uint32_t pin, int32_t level);
+int32_t mh_gpio_read(uint32_t port, uint32_t pin);
+void mh_gpio_toggle(uint32_t port, uint32_t pin);
+
 /* On-board RGB LED (PC13 red, PA1 green, PA2 blue) - low active. */
 void mh_led_init(void);
 void mh_led_set(int r, int g, int b);
