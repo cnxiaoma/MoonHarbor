@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# MoonHarbor - RISC-V archiver for MoonBit's native backend.
+#
+# MoonBit derives the archiver path from the C compiler path, so
+# tools/riscv-cc.sh implies tools/ar. Both must target riscv64-unknown-elf.
+set -euo pipefail
+
+CROSS_PREFIX="${MOONHARBOR_CROSS_PREFIX:-riscv64-unknown-elf-}"
+exec "${CROSS_PREFIX}ar" "$@"

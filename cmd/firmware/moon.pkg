@@ -1,1 +1,19 @@
 pkgtype(kind: "executable")
+
+// The bare-metal toolchain policy (linker script, freestanding runtime,
+// dropping the host runtime archive) lives in tools/riscv-cc.sh.
+//
+// The RISC-V target flags below are handed to the compiler by MoonBit; the
+// wrapper injects the same set when it builds the platform objects, so both
+// sides always agree.
+//
+// zicsr is required explicitly: CSR instructions were split out of the base
+// ISA in the 20191213 revision, so plain rv32imac no longer assembles them.
+options(
+  link: {
+    "native": {
+      "cc": "tools/riscv-cc.sh",
+      "cc-flags": "-march=rv32imac_zicsr_zifencei -mabi=ilp32 -mcmodel=medlow",
+    },
+  },
+)
