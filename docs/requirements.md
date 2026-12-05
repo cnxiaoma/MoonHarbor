@@ -140,6 +140,9 @@ pub fn pin_is_valid(GpioPort, Int) -> Bool
 
 ## 7. 验证
 
+- 宿主单测：`make test`
+- 模拟器冒烟：`make run-qemu`（详见 [qemu.md](qemu.md)）
+
 - `moon check`（全模块）与 `moon fmt` 无告警
 - `moon test hal --target native`、`moon test hal/gd32vf103 --target native` 全绿
 - `make firmware` 链接成功、固件体积在预算内、`nm -u` 无未定义符号

@@ -77,6 +77,10 @@ asserts on the register values it wrote.
 What QEMU cannot verify: the real USART0 timing, the RCU clock tree and the
 electrical behaviour of the pins. Those still need the physical board.
 
+**Full guide: [docs/qemu.md](docs/qemu.md)** — how the build works, how to run
+QEMU by hand, how to inspect the peripheral shadow and what the assertions
+mean.
+
 ### Verification status
 
 | Check | How | Status |
