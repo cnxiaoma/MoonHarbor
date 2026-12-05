@@ -30,10 +30,15 @@ MOON_RELEASE_LINK := _build/native/release/build/cmd/firmware/firmware.exe
 
 PLATFORM_SRCS := $(wildcard platform/src/*.c) platform/src/startup.S \
                  platform/include/gd32vf103.h platform/include/nuclei_csrs.h \
+                 platform/include/nuclei_eclic.h \
                  platform/include/moonharbor_bare.h \
                  platform/linker/gd32vf103.ld platform/linker/gd32vf103-qemu.ld
 BUILD_TOOLS   := tools/riscv-cc.sh tools/ar tools/qemu_test.sh
-MOON_SRCS     := cmd/firmware/main.mbt cmd/firmware/moon.pkg moon.mod
+# Every MoonBit source of the module: the firmware target has to relink
+# when one of them changes, not just the application entry point.
+MOON_SRCS     := cmd/firmware/main.mbt cmd/firmware/moon.pkg moon.mod \
+                 $(wildcard hal/*.mbt) $(wildcard hal/gd32vf103/*.mbt) \
+                 $(wildcard drivers/st7735s/*.mbt)
 
 .PHONY: all firmware firmware-rel firmware-qemu run-qemu check test size flash clean
 
@@ -66,6 +71,7 @@ check:
 test:
 	$(MOON) test hal --target native
 	$(MOON) test hal/gd32vf103 --target native
+	$(MOON) test drivers/st7735s --target native
 
 size:
 	@$(CROSS)size $(FIRMWARE)
