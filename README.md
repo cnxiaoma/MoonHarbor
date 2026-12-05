@@ -8,10 +8,13 @@ The goal is *change the chip, not the application*: application code talks to
 them. The architecture is deliberately open to more MCUs - CH32 and other
 GD32V families are expected to follow.
 
-> **Status: M1 (bare-metal foundation) done, M2 (HAL traits) next.**
+> **Status: M1 (bare-metal foundation) and M2 (HAL traits + GPIO) done.**
 > The toolchain, linker script, startup code and a freestanding runtime are
-> working and the firmware cross-compiles cleanly. GPIO / UART / Timer / SPI
-> traits land in M2-M4.
+> working and the firmware cross-compiles cleanly. The portable HAL layer
+> (`GpioPin` / `Uart` / `Timer` / `Spi`) is defined, the GD32VF103 GPIO
+> backend drives the on-board RGB LED, and 10 host-side unit tests cover the
+> trait contract and the chip-specific bit math. UART / Timer / SPI backends
+> land in M3-M4.
 
 ## Target
 
@@ -39,6 +42,7 @@ Requirements:
 make firmware       # debug build -> _build/firmware/firmware.{elf,bin}
 make firmware-rel   # release build
 make check          # MoonBit type check
+make test           # host-side unit tests of the HAL packages
 make size           # flash/RAM budget
 make flash          # upload over USB DFU (see tools/flash.sh)
 ```
@@ -57,7 +61,8 @@ Hello from MoonBit on GD32VF103
 | Check | How | Status |
 |---|---|---|
 | Cross-compiles for rv32imac/ilp32 | `make firmware` | ✅ reproducible from a clean tree (~5 s) |
-| Image layout fits the part | `make size` | ✅ 4.5 KB of 128 KB flash, stack at the top of the 32 KB SRAM |
+| Image layout fits the part | `make size` | ✅ 6.2 KB of 128 KB flash, stack at the top of the 32 KB SRAM |
 | Vector table at the reset address | `readelf -S` | ✅ `.init` at `0x08000000`, `j _start` in slot 0 |
 | Self-contained binary | `nm -u` | ✅ no undefined symbols |
+| HAL contracts hold | `make test` | ✅ 10 host-side unit tests, no hardware needed |
 | Output on the serial console | `make flash` + a board | ⏳ needs the physical board |
