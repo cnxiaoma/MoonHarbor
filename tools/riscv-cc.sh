@@ -53,6 +53,20 @@ MOON_INCLUDE="$MOON_ROOT/include"
 
 INCLUDES=(-I"$FREESTANDING_INC" -I"$PLATFORM_INC" -I"$MOON_INCLUDE")
 
+# libgcc must come from the rv32imac/ilp32 multilib. The archive in the
+# toolchain's default directory is built for rv64: it has no __clzsi2 /
+# __ctzsi2 at all (only the 64-bit variants), and its 32-bit helpers are
+# compiled with 64-bit instructions that would fault on the N200 core.
+# Querying with the exact -march we compile with does not help either: the
+# zicsr/zifencei extensions we add are not part of the multilib name, so the
+# lookup falls back to the rv64 default. Ask for plain rv32imac/ilp32, which
+# is the multilib that actually matches our ABI.
+LIBGCC="$("$CC" -march=rv32imac -mabi=ilp32 -print-libgcc-file-name)"
+if [ ! -f "$LIBGCC" ]; then
+  echo "riscv-cc.sh: cannot find rv32imac/ilp32 libgcc (got '$LIBGCC')" >&2
+  exit 1
+fi
+
 is_compile=0
 for arg in "$@"; do
   if [ "$arg" = "-c" ]; then
@@ -111,7 +125,7 @@ done
 "$CC" "${final_args[@]}" \
   -T "$LINKER_SCRIPT" \
   -nostdlib -nostartfiles \
-  -lgcc \
+  "$LIBGCC" \
   -Wl,--gc-sections \
   -Wl,-Map="$BUILD_DIR/firmware.map" \
   "${platform_objects[@]}"
