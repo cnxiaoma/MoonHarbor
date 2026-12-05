@@ -3,6 +3,7 @@
 #   make firmware     debug firmware for GD32VF103 (firmware.elf + firmware.bin)
 #   make firmware-rel release firmware
 #   make check        run the MoonBit type checker
+#   make test         run the host-side unit tests of the HAL packages
 #   make size         report the firmware size against the GD32VF103 budget
 #   make flash        flash firmware.bin over USB DFU (BOOT0 held low)
 #   make clean        remove build outputs
@@ -29,7 +30,7 @@ PLATFORM_SRCS := $(wildcard platform/src/*.c) platform/src/startup.S \
 BUILD_TOOLS   := tools/riscv-cc.sh tools/ar
 MOON_SRCS     := cmd/firmware/main.mbt cmd/firmware/moon.pkg moon.mod
 
-.PHONY: all firmware firmware-rel check size flash clean
+.PHONY: all firmware firmware-rel check test size flash clean
 
 all: firmware
 
@@ -52,7 +53,14 @@ $(FIRMWARE_BIN): $(FIRMWARE)
 	@$(CROSS)size $(FIRMWARE)
 
 check:
-	$(MOON) check
+	$(MOON) check --target native
+
+# The HAL packages are pure MoonBit (no FFI in hal, no hardware access in the
+# tested paths), so they run on the host. --target native is explicit because
+# the default target of the module is not necessarily the host one.
+test:
+	$(MOON) test hal --target native
+	$(MOON) test hal/gd32vf103 --target native
 
 size:
 	@$(CROSS)size $(FIRMWARE)
