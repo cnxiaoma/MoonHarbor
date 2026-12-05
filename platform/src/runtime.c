@@ -21,6 +21,9 @@
 #include "moonbit.h"
 #include "moonharbor_bare.h"
 
+/* Defined at the bottom of this file. */
+_Noreturn void moonbit_panic(void);
+
 /* ------------------------------------------------------------ heap ---- */
 /* The linker script reserves 8 KB of SRAM between .bss and the stack. */
 extern char __heap_start[];
@@ -154,11 +157,39 @@ void moonbit_decref(void *obj) { (void)obj; }
 void moonbit_incref_value_enum_loop(void *p) { (void)p; }
 void moonbit_decref_value_enum_loop(void *p) { (void)p; }
 
+/* The MoonBit object header (see <moonbit.h>): the reference count word
+ * packs the block kind into its low two bits and a 27 bit count into the
+ * rest, the meta word carries the length of an array. */
+#define MH_MOONBIT_RC_KIND_MASK ((uint32_t)3)
+#define MH_MOONBIT_RC_COUNT_SHIFT 5u
+
 void *moonbit_malloc_array(enum moonbit_block_kind kind, int elem_size_shift,
                             int32_t len) {
-  (void)kind;
-  size_t elem_size = (size_t)1 << elem_size_shift;
-  return malloc((size_t)len * elem_size);
+  if (len < 0) {
+    moonbit_panic();
+  }
+  /* One extra element for the terminator of strings and bytes. */
+  int padding = elem_size_shift < 2 ? 1 : 0;
+  size_t alloc_size = ((size_t)len + (size_t)padding) << elem_size_shift;
+  struct moonbit_object *obj = (struct moonbit_object *)malloc(
+      alloc_size + sizeof(struct moonbit_object));
+  obj->rc = (int32_t)(((uint32_t)kind & MH_MOONBIT_RC_KIND_MASK) |
+                       ((uint32_t)1 << MH_MOONBIT_RC_COUNT_SHIFT));
+  obj->meta = (uint32_t)len;
+  return obj + 1;
+}
+
+/* MoonBit strings are UTF-16 code unit arrays. The compiler allocates the
+ * buffer of an integer to string conversion through this entry point, so
+ * without it the MoonBit side cannot print a number at all. */
+moonbit_string_t moonbit_make_string(int32_t len, uint16_t value) {
+  uint16_t *str =
+      (uint16_t *)moonbit_malloc_array(moonbit_BLOCK_KIND_VAL_ARRAY, 1, len);
+  for (int32_t i = 0; i < len; i++) {
+    str[i] = value;
+  }
+  str[len] = 0;
+  return str;
 }
 
 /* The garbage collector's layout table.

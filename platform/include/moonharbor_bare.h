@@ -48,6 +48,28 @@ void mh_led_set(int r, int g, int b);
 uint32_t mh_millis(void);
 void mh_delay_ms(uint32_t ms);
 
+/* TIMER0 (APB2) and its ECLIC update interrupt.
+ *
+ * The counter runs at 10 kHz (108 MHz / 10800), so one tick is 100 us and
+ * the period is given in milliseconds. mh_timer0_elapsed_ms() reports the
+ * time since the last reset or start, quantised to the counter tick.
+ */
+uint32_t mh_timer0_base(void);
+uint32_t mh_timer0_irq(void);
+void mh_timer0_init(uint32_t period_ms, int one_shot);
+void mh_timer0_start(void);
+void mh_timer0_stop(void);
+void mh_timer0_reset(void);
+uint32_t mh_timer0_ticks(void);
+uint32_t mh_timer0_elapsed_ms(void);
+/* Register the callback that runs inside the update interrupt. */
+void mh_timer0_set_handler(void (*handler)(void));
+
+/* ECLIC - the Nuclei core local interrupt controller. */
+void mh_eclic_init(void);
+void mh_eclic_irq_enable(uint32_t source, uint8_t level, uint8_t priority);
+void mh_eclic_global_interrupt_enable(void);
+
 /* Called once the application returned from main(). */
 void mh_platform_exit(void);
 

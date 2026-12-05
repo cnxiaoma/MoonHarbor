@@ -1,9 +1,39 @@
-///| MoonHarbor M3 演示：UART backend 的收发。
-
+///| MoonHarbor M3 演示：UART backend 的收发 + 定时器中断。
 ///|
 ///| 应用代码只依赖 trait，不碰任何寄存器：换芯片时只换 backend 包，这段
 ///|
 ///| 代码一个字都不用改 —— 这正是 MoonHarbor 存在的意义。
+
+///| 演示用的业务对象：定时器每次到期就翻转一次绿灯。
+struct Blinker {
+  pin : @gd32.Gd32Pin
+  ticks : Ref[Int32]
+}
+
+///|
+///| 业务对象放在全局里：MoonBit 的中断回调必须是无捕获闭包，闭包只能通过
+///|
+///| 包级全局状态拿到业务对象。
+let g_blinker : Ref[Blinker] = Ref({
+  pin: @gd32.Gd32Pin::led(@hal.GpioPort::A, 1),
+  ticks: Ref(0),
+})
+
+///|
+pub impl @hal.TimerExpiry for Blinker with fn on_expire(self) {
+  self.ticks.val = self.ticks.val + 1
+  self.pin.toggle()
+}
+
+///|
+extend Blinker with @hal.TimerExpiry::{on_expire}
+
+///| 中断入口：把到期事件转交给业务对象。
+fn on_timer_expire() -> Unit {
+  let blinker = g_blinker.val
+  blinker.on_expire()
+}
+
 fn main {
   let red = @gd32.Gd32Pin::led(@hal.GpioPort::C, 13)
   let green = @gd32.Gd32Pin::led(@hal.GpioPort::A, 1)
@@ -49,5 +79,22 @@ fn main {
   uart.flush()
 
   println("UART echo finished")
+
+  let timer = @gd32.Gd32Timer::timer0()
+  timer.configure(@hal.TimerConfig::TimerConfig(100, @hal.TimerMode::Periodic))
+  @gd32.set_timer_handler(() => { on_timer_expire() })
+  timer.start()
+
+  println("MoonHarbor M3: timer running for 2000 ms")
+  let timer_deadline = @gd32.millis() + 2000
+  while @gd32.millis() < timer_deadline {
+    @gd32.delay_ms(20)
+  }
+  timer.stop()
+
+  println("timer ticks:")
+  println(g_blinker.val.ticks.val)
+  println("timer elapsed ms:")
+  println(timer.elapsed_ms())
   println("MoonHarbor M3 demo finished")
 }

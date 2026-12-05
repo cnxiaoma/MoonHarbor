@@ -134,6 +134,13 @@ _start:
 
     /* Trap + interrupt vector bases. */
     la      t0, trap_entry
+#ifndef MH_QEMU
+    /* CLIC mode: mtvec[1:0] = 0b11 switches the Nuclei core into its
+     * interrupt mode, where exceptions land on mtvec and interrupts on
+     * mtvt2. The QEMU build emulates a plain RISC-V core and stays in
+     * direct mode. */
+    ori     t0, t0, 3
+#endif
     csrw    0x305, t0                  /* mtvec  */
 #ifndef MH_QEMU
     /* mtvt / mtvt2 / mmisc_ctl are Nuclei specific CSRs: a standard RISC-V
@@ -141,10 +148,12 @@ _start:
      * the real firmware build. */
     la      t0, vector_base
     csrw    0x307, t0                  /* mtvt   */
-    /* mtvt2 is the ECLIC interrupt entry base. M1 has no interrupt source
-     * yet, so it points at the vector table and stays disabled (bit 0
-     * cleared); M3 replaces it with the real ECLIC entry. */
+    /* mtvt2 is the entry point of the non vector interrupt handling. The
+     * hardware jumps there for every interrupt; the software then claims
+     * the pending source and jumps to its vector table slot. */
+    la      t0, irq_entry
     csrw    0x7EC, t0                  /* mtvt2  */
+    csrs    0x7EC, 0x1                 /* mtvt2.BIT0 = 1 -> use mtvt2 */
 
     /* Share the NMI base with mtvec (Nuclei specific). */
     li      t0, 0x200
@@ -203,7 +212,7 @@ _start:
     .size   _start, . - _start
 
 /* ------------------------------------------------------------ trap handler */
-    .align  2
+    .align  6
     .globl  trap_entry
     .type   trap_entry, @function
 trap_entry:
@@ -216,6 +225,91 @@ trap_entry:
 1:
     j       1b
     .size   trap_entry, . - trap_entry
+
+/* ------------------------------------------------- ECLIC interrupt entry */
+/*
+ * The GD32VF103 runs its interrupts in the Nuclei CLIC mode. Every
+ * interrupt jumps to mtvt2, which points here; the software then claims the
+ * highest priority pending source with jalmnxti and jumps to the matching
+ * slot of the vector table (mtvt).
+ *
+ * The register layout follows the Nuclei reference entry.S: 17 caller saved
+ * registers plus the three pushed CSRs, 20 words in total. The offsets of
+ * the pushed CSRs (17, 18, 19) are the uimm of the csrrwi instructions and
+ * are counted in words from sp.
+ */
+#ifndef MH_QEMU
+    .align  2
+    .globl  irq_entry
+    .type   irq_entry, @function
+irq_entry:
+    /* Save the caller saved registers. */
+    addi    sp, sp, -80
+    sw      ra,  0(sp)
+    sw      t0,  4(sp)
+    sw      t1,  8(sp)
+    sw      t2,  12(sp)
+    sw      t3,  16(sp)
+    sw      a0,  20(sp)
+    sw      a1,  24(sp)
+    sw      a2,  28(sp)
+    sw      a3,  32(sp)
+    sw      a4,  36(sp)
+    sw      a5,  40(sp)
+    sw      a6,  44(sp)
+    sw      a7,  48(sp)
+    sw      s2,  52(sp)
+    sw      s3,  56(sp)
+    sw      s4,  60(sp)
+    sw      s5,  64(sp)
+
+    /* Push mcause / mepc / msubm into the stack frame. */
+    csrrwi  zero, 0x7EE, 17            /* PUSHMCAUSE -> sp + 17*4 */
+    csrrwi  zero, 0x7EF, 18            /* PUSHMEPC   -> sp + 18*4 */
+    csrrwi  zero, 0x7EB, 19            /* PUSHMSUBM  -> sp + 19*4 */
+
+    /* Claim the highest priority pending interrupt and jump to its vector.
+     * The hardware stores the address of this very instruction into the
+     * link register, so the handler returns right here and the claim is
+     * retried - that is the tail chaining the CLIC mode is built for. If
+     * nothing is pending the instruction does nothing at all. */
+service_loop:
+    csrrw   ra, 0x7ED, ra              /* JALMNXTI */
+
+    /* Critical section: interrupts off while the context comes back. */
+    csrc    0x300, 8                   /* mstatus.MIE = 0 */
+
+    lw      t1, 76(sp)
+    csrw    0x7C4, t1                  /* msubm  */
+    lw      t1, 72(sp)
+    csrw    0x341, t1                  /* mepc   */
+    lw      t1, 68(sp)
+    csrw    0x342, t1                  /* mcause */
+
+    /* Restore the caller saved registers. */
+    lw      ra,  0(sp)
+    lw      t0,  4(sp)
+    lw      t1,  8(sp)
+    lw      t2,  12(sp)
+    lw      t3,  16(sp)
+    lw      a0,  20(sp)
+    lw      a1,  24(sp)
+    lw      a2,  28(sp)
+    lw      a3,  32(sp)
+    lw      a4,  36(sp)
+    lw      a5,  40(sp)
+    lw      a6,  44(sp)
+    lw      a7,  48(sp)
+    lw      s2,  52(sp)
+    lw      s3,  56(sp)
+    lw      s4,  60(sp)
+    lw      s5,  64(sp)
+    addi    sp, sp, 80
+
+    /* Return to the interrupted code. */
+    mret
+    .size   irq_entry, . - irq_entry
+#endif
 
 /* ------------------------------------------------- default interrupt sink */
     .weak   mh_default_irq_handler

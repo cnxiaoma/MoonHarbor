@@ -6,6 +6,16 @@ import {
 }
 
 // Values
+pub const TIMER_MAX_PERIOD_MS : Int32 = 6553
+
+pub const TIMER_PRESCALER : Int32 = 10799
+
+pub const TIMER_TICKS_PER_MS : Int32 = 10
+
+pub const TIMER_TICK_HZ : Int32 = 10000
+
+pub fn autoreload_value(Int32) -> Int32
+
 pub fn ctl_nibble(@hal.PinMode) -> UInt32
 
 pub fn data_bits_code(Int32) -> UInt32
@@ -18,13 +28,19 @@ pub fn millis() -> UInt32
 
 pub fn parity_code(@hal.Parity) -> UInt32
 
+pub fn period_ticks(Int32) -> Int32
+
 pub fn pin_is_valid(@hal.GpioPort, Int32) -> Bool
 
 pub fn port_base(@hal.GpioPort) -> UInt32
 
 pub fn port_index(@hal.GpioPort) -> Int32
 
+pub fn set_timer_handler(FuncRef[() -> Unit]) -> Unit
+
 pub fn stop_bits_code(Int32) -> UInt32
+
+pub fn timer_ticks() -> UInt32
 
 // Errors
 
@@ -45,6 +61,20 @@ pub fn Gd32Pin::set_high(Self) -> Unit
 pub fn Gd32Pin::set_low(Self) -> Unit
 pub fn Gd32Pin::toggle(Self) -> Unit
 pub impl @hal.GpioPin for Gd32Pin
+
+pub struct Gd32Timer {
+  base : UInt32
+  irq : UInt32
+}
+pub fn Gd32Timer::base(Self) -> UInt32
+pub fn Gd32Timer::configure(Self, @hal.TimerConfig) -> Unit
+pub fn Gd32Timer::elapsed_ms(Self) -> Int32
+pub fn Gd32Timer::irq(Self) -> UInt32
+pub fn Gd32Timer::reset(Self) -> Unit
+pub fn Gd32Timer::start(Self) -> Unit
+pub fn Gd32Timer::stop(Self) -> Unit
+pub fn Gd32Timer::timer0() -> Self
+pub impl @hal.Timer for Gd32Timer
 
 pub struct Gd32Uart {
   base : UInt32

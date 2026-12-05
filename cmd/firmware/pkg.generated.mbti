@@ -1,11 +1,17 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "cnxiaoma/moonharbor/cmd/firmware"
 
+import {
+  "cnxiaoma/moonharbor/hal",
+}
+
 // Values
 
 // Errors
 
 // Types and methods
+type Blinker
+pub impl @hal.TimerExpiry for Blinker
 
 // Type aliases
 

@@ -6,8 +6,15 @@
 
 void mh_platform_init(void) {
   mh_system_init();
+
+  /* ECLIC: one level bit, delivery threshold zero. */
+  mh_eclic_init();
+
   mh_uart_init(MH_CONSOLE_BAUD);
   mh_led_init();
+
+  /* Global interrupts go last, so nothing can interrupt the bring-up. */
+  mh_eclic_global_interrupt_enable();
 }
 
 /* Called once main() returns. The weak default does nothing; the QEMU build

@@ -19,6 +19,11 @@
 #define MH_CSR_MIP            0x344
 #define MH_CSR_MMISC_CTL      0x7D0
 #define MH_CSR_MTVT2          0x7EC
+#define MH_CSR_JALMNXTI        0x7ED
+#define MH_CSR_PUSHMCAUSE      0x7EE
+#define MH_CSR_PUSHMEPC        0x7EF
+#define MH_CSR_PUSHMSUBM       0x7EB
+#define MH_CSR_MSUBM           0x7C4
 
 #define MH_MSTATUS_MIE  0x00000008u
 #define MH_MSTATUS_MPIE 0x00000080u

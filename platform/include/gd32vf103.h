@@ -51,16 +51,43 @@
 #define MH_SPI0 (MH_SPI_BASE + 0xF800u) /* 0x40013000, on APB2 */
 #define MH_SPI1 (MH_SPI_BASE + 0x0000u)
 #define MH_SPI2 (MH_SPI_BASE + 0x0400u)
+/* --------------------------------------------------------------- QEMU build
+ *
+ * QEMU's virt board has no GD32 peripherals. The whole 0x40000000
+ * peripheral window is redirected into a RAM-backed shadow inside the
+ * board's main RAM, so the drivers themselves run unmodified: they still
+ * compute the same register offsets and the same bit positions, they just
+ * land in RAM.
+ *
+ * The shadow is only meaningful for registers the driver writes directly
+ * (GPIO_CTL0/CTL1, GPIO_BOP, GPIO_BC, the TIMER registers). It is a plain
+ * memory region, so the bit-operation registers do not accumulate the way
+ * the real silicon does.
+ *
+ * Rule: a register that takes a base address (GPIO_CTL0(base) and friends)
+ * expects the base to be redirected by the driver, a register with a fixed
+ * address (the RCU) is redirected by the macro itself.
+ */
+#ifdef MH_QEMU
+#define MH_PERIPH_WINDOW_BASE 0x40000000u
+#define MH_PERIPH_SHADOW_BASE 0x80200000u
+
+static inline uint32_t mh_periph_base(uint32_t addr) {
+  return MH_PERIPH_SHADOW_BASE + (addr - MH_PERIPH_WINDOW_BASE);
+}
+#else
+static inline uint32_t mh_periph_base(uint32_t addr) { return addr; }
+#endif
 
 /* --------------------------------------------------------------- RCU regs */
-#define MH_RCU_CTL   (*(volatile uint32_t *)(MH_RCU_BASE + 0x00u))
-#define MH_RCU_CFG0  (*(volatile uint32_t *)(MH_RCU_BASE + 0x04u))
-#define MH_RCU_INT   (*(volatile uint32_t *)(MH_RCU_BASE + 0x08u))
-#define MH_RCU_APB2RST (*(volatile uint32_t *)(MH_RCU_BASE + 0x0Cu))
-#define MH_RCU_APB1RST (*(volatile uint32_t *)(MH_RCU_BASE + 0x10u))
-#define MH_RCU_APB2EN (*(volatile uint32_t *)(MH_RCU_BASE + 0x18u))
-#define MH_RCU_APB1EN (*(volatile uint32_t *)(MH_RCU_BASE + 0x1Cu))
-#define MH_RCU_CFG1  (*(volatile uint32_t *)(MH_RCU_BASE + 0x2Cu))
+#define MH_RCU_CTL   (*(volatile uint32_t *)mh_periph_base(MH_RCU_BASE + 0x00u))
+#define MH_RCU_CFG0  (*(volatile uint32_t *)mh_periph_base(MH_RCU_BASE + 0x04u))
+#define MH_RCU_INT   (*(volatile uint32_t *)mh_periph_base(MH_RCU_BASE + 0x08u))
+#define MH_RCU_APB2RST (*(volatile uint32_t *)mh_periph_base(MH_RCU_BASE + 0x0Cu))
+#define MH_RCU_APB1RST (*(volatile uint32_t *)mh_periph_base(MH_RCU_BASE + 0x10u))
+#define MH_RCU_APB2EN (*(volatile uint32_t *)mh_periph_base(MH_RCU_BASE + 0x18u))
+#define MH_RCU_APB1EN (*(volatile uint32_t *)mh_periph_base(MH_RCU_BASE + 0x1Cu))
+#define MH_RCU_CFG1  (*(volatile uint32_t *)mh_periph_base(MH_RCU_BASE + 0x2Cu))
 
 #define MH_BIT(n) (1u << (n))
 
@@ -181,6 +208,28 @@
 #define MH_UART_PARITY_EVEN 1u
 #define MH_UART_PARITY_ODD  2u
 
+/* -------------------------------------------------------------- TIMER regs */
+#define MH_TIMER_CTL0(base)    (*(volatile uint32_t *)((base) + 0x00u))
+#define MH_TIMER_CTL1(base)    (*(volatile uint32_t *)((base) + 0x04u))
+#define MH_TIMER_SMCFG(base)   (*(volatile uint32_t *)((base) + 0x08u))
+#define MH_TIMER_DMAINTEN(base) (*(volatile uint32_t *)((base) + 0x0Cu))
+#define MH_TIMER_INTF(base)    (*(volatile uint32_t *)((base) + 0x10u))
+#define MH_TIMER_SWEVG(base)   (*(volatile uint32_t *)((base) + 0x14u))
+#define MH_TIMER_CNT(base)     (*(volatile uint32_t *)((base) + 0x24u))
+#define MH_TIMER_PSC(base)     (*(volatile uint32_t *)((base) + 0x28u))
+#define MH_TIMER_CAR(base)     (*(volatile uint32_t *)((base) + 0x2Cu))
+
+#define MH_TIMER_CTL0_CEN  MH_BIT(0) /* counter enable */
+#define MH_TIMER_CTL0_SPM  MH_BIT(3) /* single pulse mode: stop after one period */
+#define MH_TIMER_CTL0_ARSE MH_BIT(7) /* auto reload shadow enable */
+
+#define MH_TIMER_DMAINTEN_UPIE MH_BIT(0) /* update interrupt enable */
+#define MH_TIMER_INTF_UPIF    MH_BIT(0) /* update interrupt flag */
+#define MH_TIMER_SWEVG_UPG    MH_BIT(0) /* software update event */
+
+/* The counter and the auto reload register are 16 bit. */
+#define MH_TIMER_MAX_TICKS 0x10000u
+
 /* ------------------------------------------------------ board (Longan Nano) */
 #define MH_LED_R_PORT MH_GPIOC
 #define MH_LED_R_PIN  13u
@@ -194,27 +243,6 @@
 #define MH_USART_CONSOLE_TX   9u  /* PA9  */
 #define MH_USART_CONSOLE_RX   10u /* PA10 */
 #define MH_CONSOLE_BAUD       115200u
-
-/* --------------------------------------------------------------- QEMU build */
-#ifdef MH_QEMU
-/* QEMU's virt board has no GD32 peripherals. The whole 0x40000000 peripheral
- * window is redirected into a RAM-backed shadow inside the board's main RAM,
- * so the drivers themselves run unmodified: they still compute the same
- * register offsets and the same bit positions, they just land in RAM.
- *
- * The shadow is only meaningful for registers the driver writes directly
- * (GPIO_CTL0/CTL1, GPIO_BOP, GPIO_BC). It is a plain memory region, so the
- * bit-operation registers do not accumulate the way the real silicon does.
- */
-#define MH_PERIPH_WINDOW_BASE 0x40000000u
-#define MH_PERIPH_SHADOW_BASE 0x80200000u
-
-static inline uint32_t mh_periph_base(uint32_t addr) {
-  return MH_PERIPH_SHADOW_BASE + (addr - MH_PERIPH_WINDOW_BASE);
-}
-#else
-static inline uint32_t mh_periph_base(uint32_t addr) { return addr; }
-#endif
 
 #define MH_SYSCLK_HZ   108000000u
 #define MH_HXTAL_HZ    8000000u

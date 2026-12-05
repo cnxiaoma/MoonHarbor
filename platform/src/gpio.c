@@ -34,6 +34,9 @@ static void gpio_enable_clock(uint32_t port) {
 }
 
 void mh_gpio_config(uint32_t port, uint32_t pin, uint32_t mode) {
+  /* The clock enable has to run before the base is redirected, otherwise
+   * the port comparison inside would never match. */
+  gpio_enable_clock(port);
   port = mh_periph_base(port);
   uint32_t nibble = mode & 0x0Fu;
   uint32_t shift = 4u * (pin & 7u);
@@ -43,8 +46,6 @@ void mh_gpio_config(uint32_t port, uint32_t pin, uint32_t mode) {
     /* Output modes carry the speed in the low two bits of the nibble. */
     nibble |= MH_GPIO_OSPEED_50MHZ;
   }
-
-  gpio_enable_clock(port);
 
   if (pin < 8u) {
     ctl = MH_GPIO_CTL0(port);

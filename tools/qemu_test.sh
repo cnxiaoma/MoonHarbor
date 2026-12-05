@@ -86,6 +86,17 @@ expect "GPIOC_CTL1=00300000"
 expect "GPIOC_BOP=00002000"
 expect "GPIOA_BOP=00000004"
 
+# The timer registers prove the period arithmetic: the prescaler divides
+# 108 MHz by 10800 (a 10 kHz counter) and the auto reload value is one less
+# than the number of ticks in 100 ms (1000 ticks -> 999).
+expect "TIMER0_PSC=00002A2F"
+expect "TIMER0_CAR=000003E7"
+expect "TIMER0_DMAINTEN=00000001"
+# QEMU has no ECLIC, so the update interrupt never fires there: the tick
+# count stays at zero. The interrupt path itself needs real hardware.
+expect "timer ticks:"
+expect "timer elapsed ms:"
+
 if [ "$fail" -ne 0 ]; then
   exit 1
 fi
