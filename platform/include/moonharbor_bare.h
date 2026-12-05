@@ -1,0 +1,36 @@
+/* MoonHarbor — bare-metal platform API (C side). */
+#ifndef MOONHARBOR_BARE_H
+#define MOONHARBOR_BARE_H
+
+#include <stdint.h>
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Bring the clocks up (108 MHz PLL from the 8 MHz HXTAL). */
+void mh_system_init(void);
+
+/* USART0 console on PA9/PA10 (Longan Nano USB-serial). */
+void mh_uart_init(uint32_t baud);
+void mh_uart_write_byte(uint8_t byte);
+void mh_uart_write(const char *data, size_t len);
+void mh_uart_puts(const char *s);
+
+/* On-board RGB LED (PC13 red, PA1 green, PA2 blue) - low active. */
+void mh_led_init(void);
+void mh_led_set(int r, int g, int b);
+
+/* Milliseconds since boot, derived from the Nuclei mtime counter. */
+uint32_t mh_millis(void);
+void mh_delay_ms(uint32_t ms);
+
+/* Halt forever (used by the panic handler). */
+void mh_halt(void) __attribute__((noreturn));
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* MOONHARBOR_BARE_H */
