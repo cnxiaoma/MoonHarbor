@@ -185,6 +185,27 @@
 #define MH_USART_CONSOLE_RX   10u /* PA10 */
 #define MH_CONSOLE_BAUD       115200u
 
+/* --------------------------------------------------------------- QEMU build */
+#ifdef MH_QEMU
+/* QEMU's virt board has no GD32 peripherals. The whole 0x40000000 peripheral
+ * window is redirected into a RAM-backed shadow inside the board's main RAM,
+ * so the drivers themselves run unmodified: they still compute the same
+ * register offsets and the same bit positions, they just land in RAM.
+ *
+ * The shadow is only meaningful for registers the driver writes directly
+ * (GPIO_CTL0/CTL1, GPIO_BOP, GPIO_BC). It is a plain memory region, so the
+ * bit-operation registers do not accumulate the way the real silicon does.
+ */
+#define MH_PERIPH_WINDOW_BASE 0x40000000u
+#define MH_PERIPH_SHADOW_BASE 0x80200000u
+
+static inline uint32_t mh_periph_base(uint32_t addr) {
+  return MH_PERIPH_SHADOW_BASE + (addr - MH_PERIPH_WINDOW_BASE);
+}
+#else
+static inline uint32_t mh_periph_base(uint32_t addr) { return addr; }
+#endif
+
 #define MH_SYSCLK_HZ   108000000u
 #define MH_HXTAL_HZ    8000000u
 #define MH_APB1_CLK_HZ (MH_SYSCLK_HZ / 2u)

@@ -34,6 +34,7 @@ static void gpio_enable_clock(uint32_t port) {
 }
 
 void mh_gpio_config(uint32_t port, uint32_t pin, uint32_t mode) {
+  port = mh_periph_base(port);
   uint32_t nibble = mode & 0x0Fu;
   uint32_t shift = 4u * (pin & 7u);
   uint32_t ctl;
@@ -67,6 +68,7 @@ void mh_gpio_config(uint32_t port, uint32_t pin, uint32_t mode) {
 }
 
 void mh_gpio_write(uint32_t port, uint32_t pin, int32_t level) {
+  port = mh_periph_base(port);
   if (level) {
     MH_GPIO_BOP(port) = (1u << pin);
   } else {
@@ -75,10 +77,12 @@ void mh_gpio_write(uint32_t port, uint32_t pin, int32_t level) {
 }
 
 int32_t mh_gpio_read(uint32_t port, uint32_t pin) {
+  port = mh_periph_base(port);
   return (int32_t)((MH_GPIO_ISTAT(port) >> pin) & 1u);
 }
 
 void mh_gpio_toggle(uint32_t port, uint32_t pin) {
+  port = mh_periph_base(port);
   /* GD32VF103 has no bit-toggle register, so flip through the output
    * control register instead. */
   if (MH_GPIO_OCTL(port) & (1u << pin)) {

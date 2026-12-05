@@ -135,6 +135,10 @@ _start:
     /* Trap + interrupt vector bases. */
     la      t0, trap_entry
     csrw    0x305, t0                  /* mtvec  */
+#ifndef MH_QEMU
+    /* mtvt / mtvt2 / mmisc_ctl are Nuclei specific CSRs: a standard RISC-V
+     * core (like the one QEMU emulates) traps on them, so they only exist in
+     * the real firmware build. */
     la      t0, vector_base
     csrw    0x307, t0                  /* mtvt   */
     /* mtvt2 is the ECLIC interrupt entry base. M1 has no interrupt source
@@ -145,6 +149,7 @@ _start:
     /* Share the NMI base with mtvec (Nuclei specific). */
     li      t0, 0x200
     csrs    0x7D0, t0                  /* mmisc_ctl */
+#endif
 
     /* Global pointer for the small-data area. */
 .option push
@@ -188,7 +193,9 @@ _start:
     li      a1, 0
     call    main
 
-    /* main() returned - park the core. */
+    /* main() returned - let the platform report (QEMU build dumps the
+     * peripheral shadow), then park the core. */
+    call    mh_platform_exit
 5:
     wfi
     j       5b

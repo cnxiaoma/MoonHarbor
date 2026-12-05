@@ -24,6 +24,9 @@
 # Environment overrides:
 #   MOONHARBOR_CROSS_PREFIX   cross toolchain prefix (default riscv64-unknown-elf-)
 #   MOONHARBOR_BUILD_DIR      where the firmware and platform objects land
+#   MOONHARBOR_QEMU           1 = build the QEMU virt variant instead of the
+#                             real GD32VF103 firmware (different linker
+#                             script, console driver and clock source)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -32,7 +35,16 @@ ROOT="$(cd "$HERE/.." && pwd)"
 CROSS_PREFIX="${MOONHARBOR_CROSS_PREFIX:-riscv64-unknown-elf-}"
 CC="${CROSS_PREFIX}gcc"
 BUILD_DIR="${MOONHARBOR_BUILD_DIR:-$ROOT/_build/firmware}"
-LINKER_SCRIPT="$ROOT/platform/linker/gd32vf103.ld"
+QEMU_BUILD="${MOONHARBOR_QEMU:-0}"
+
+if [ "$QEMU_BUILD" = "1" ]; then
+  LINKER_SCRIPT="$ROOT/platform/linker/gd32vf103-qemu.ld"
+  EXTRA_DEFS="-DMH_QEMU=1"
+else
+  LINKER_SCRIPT="$ROOT/platform/linker/gd32vf103.ld"
+  EXTRA_DEFS=""
+fi
+
 FREESTANDING_INC="$ROOT/platform/include/freestanding"
 PLATFORM_INC="$ROOT/platform/include"
 
@@ -41,7 +53,7 @@ TARGET_FLAGS="-march=rv32imac_zicsr_zifencei -mabi=ilp32 -mcmodel=medlow -ffrees
 # -fno-tree-loop-distribute-patterns is not optional here: GCC turns a byte-copy
 # loop into a call to memset()/memcpy(), and our own implementations of
 # those functions would then call themselves forever.
-COMMON_FLAGS="-g -fno-strict-aliasing -ffp-contract=off -fno-tree-loop-distribute-patterns"
+COMMON_FLAGS="-g -fno-strict-aliasing -ffp-contract=off -fno-tree-loop-distribute-patterns $EXTRA_DEFS"
 
 # The MoonBit toolchain ships the headers the generated C code includes.
 if command -v moon >/dev/null 2>&1; then
@@ -82,9 +94,25 @@ fi
 # ---------------------------------------------------------------- link ----
 mkdir -p "$BUILD_DIR"
 
+# The QEMU variant swaps the console driver and the clock source: the virt
+# board has neither a USART0 nor an RCU. Everything else - including the
+# GPIO driver - is compiled unchanged.
 platform_objects=()
 for src in "$ROOT"/platform/src/*.c; do
-  obj="$BUILD_DIR/$(basename "${src%.c}").o"
+  base="$(basename "$src")"
+  case "$base" in
+    *_qemu.c)
+      if [ "$QEMU_BUILD" != "1" ]; then
+        continue
+      fi
+      ;;
+    uart.c|system.c)
+      if [ "$QEMU_BUILD" = "1" ]; then
+        continue
+      fi
+      ;;
+  esac
+  obj="$BUILD_DIR/${base%.c}.o"
   "$CC" $TARGET_FLAGS $COMMON_FLAGS "${INCLUDES[@]}" -c "$src" -o "$obj"
   platform_objects+=("$obj")
 done

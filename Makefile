@@ -6,6 +6,8 @@
 #   make test         run the host-side unit tests of the HAL packages
 #   make size         report the firmware size against the GD32VF103 budget
 #   make flash        flash firmware.bin over USB DFU (BOOT0 held low)
+#   make firmware-qemu  build the same firmware for QEMU's RISC-V virt board
+#   make run-qemu     run the QEMU build and check its serial output
 #   make clean        remove build outputs
 
 MOON         ?= moon
@@ -13,6 +15,8 @@ CROSS        ?= riscv64-unknown-elf-
 BUILD_DIR    ?= _build/firmware
 FIRMWARE     := $(BUILD_DIR)/firmware.elf
 FIRMWARE_BIN := $(BUILD_DIR)/firmware.bin
+QEMU_DIR     ?= _build/qemu
+QEMU_FIRMWARE := $(QEMU_DIR)/firmware.elf
 
 # The wrapper writes the final ELF here.
 export MOONHARBOR_BUILD_DIR := $(CURDIR)/$(BUILD_DIR)
@@ -26,11 +30,12 @@ MOON_RELEASE_LINK := _build/native/release/build/cmd/firmware/firmware.exe
 
 PLATFORM_SRCS := $(wildcard platform/src/*.c) platform/src/startup.S \
                  platform/include/gd32vf103.h platform/include/nuclei_csrs.h \
-                 platform/include/moonharbor_bare.h
-BUILD_TOOLS   := tools/riscv-cc.sh tools/ar
+                 platform/include/moonharbor_bare.h \
+                 platform/linker/gd32vf103.ld platform/linker/gd32vf103-qemu.ld
+BUILD_TOOLS   := tools/riscv-cc.sh tools/ar tools/qemu_test.sh
 MOON_SRCS     := cmd/firmware/main.mbt cmd/firmware/moon.pkg moon.mod
 
-.PHONY: all firmware firmware-rel check test size flash clean
+.PHONY: all firmware firmware-rel firmware-qemu run-qemu check test size flash clean
 
 all: firmware
 
@@ -67,6 +72,20 @@ size:
 
 flash: $(FIRMWARE_BIN)
 	./tools/flash.sh $(FIRMWARE_BIN)
+
+# The QEMU variant runs the very same firmware sources on a generic RISC-V
+# machine: a different linker script, the virt board's console driver and the
+# CLINT time base. MOONHARBOR_QEMU=1 tells tools/riscv-cc.sh about it.
+firmware-qemu: $(QEMU_FIRMWARE)
+
+$(QEMU_FIRMWARE): $(PLATFORM_SRCS) $(BUILD_TOOLS) $(MOON_SRCS)
+	@rm -f $(MOON_DEBUG_LINK) $(MOON_RELEASE_LINK)
+	MOONHARBOR_QEMU=1 MOONHARBOR_BUILD_DIR=$(CURDIR)/$(QEMU_DIR) $(MOON) build --target native
+	@mkdir -p $(QEMU_DIR)
+	@$(CROSS)size $(QEMU_FIRMWARE)
+
+run-qemu: $(QEMU_FIRMWARE)
+	./tools/qemu_test.sh $(QEMU_FIRMWARE)
 
 clean:
 	rm -rf _build

@@ -34,6 +34,9 @@ void mh_led_set(int r, int g, int b);
 uint32_t mh_millis(void);
 void mh_delay_ms(uint32_t ms);
 
+/* Called once the application returned from main(). */
+void mh_platform_exit(void);
+
 /* Halt forever (used by the panic handler). */
 void mh_halt(void) __attribute__((noreturn));
 

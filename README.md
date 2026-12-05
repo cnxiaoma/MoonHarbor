@@ -56,6 +56,27 @@ Expected serial output at 115200 8-N-1:
 Hello from MoonBit on GD32VF103
 ```
 
+
+### Running on QEMU
+
+The firmware also builds for QEMU's RISC-V `virt` board, which needs no
+hardware at all:
+
+```bash
+make firmware-qemu   # build the QEMU variant
+make run-qemu        # run it and check the serial output
+```
+
+QEMU has no GD32VF103, so the build swaps three things: the linker script
+follows the virt board's memory map, the console goes to the board's 16550
+UART instead of USART0, and the time base comes from the CLINT instead of the
+GD32 clock tree. The whole GD32 peripheral window is redirected into a
+RAM-backed shadow, so the GPIO driver itself runs unmodified - and the test
+asserts on the register values it wrote.
+
+What QEMU cannot verify: the real USART0 timing, the RCU clock tree and the
+electrical behaviour of the pins. Those still need the physical board.
+
 ### Verification status
 
 | Check | How | Status |
@@ -65,4 +86,5 @@ Hello from MoonBit on GD32VF103
 | Vector table at the reset address | `readelf -S` | ✅ `.init` at `0x08000000`, `j _start` in slot 0 |
 | Self-contained binary | `nm -u` | ✅ no undefined symbols |
 | HAL contracts hold | `make test` | ✅ 10 host-side unit tests, no hardware needed |
+| Firmware runs on an emulated CPU | `make run-qemu` | ✅ console output and GPIO register contents checked |
 | Output on the serial console | `make flash` + a board | ⏳ needs the physical board |

@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# MoonHarbor - run the firmware on QEMU's RISC-V `virt` board.
+#
+# QEMU has no GD32VF103, so this exercises the CPU side of the firmware:
+# startup code, stack and .data/.bss setup, the freestanding runtime shim,
+# the MoonBit entry path and the HAL dispatch. The peripheral window is
+# redirected into a RAM shadow, so the GPIO driver runs unmodified too.
+#
+# The firmware parks itself in a wfi loop after main() returns, so QEMU is
+# stopped by the timeout once the expected output has been produced.
+set -uo pipefail
+
+ELF="${1:-_build/qemu/firmware.elf}"
+TIMEOUT="${QEMU_TIMEOUT:-20}"
+OUT="$(mktemp)"
+trap 'rm -f "$OUT"' EXIT
+
+if [ ! -f "$ELF" ]; then
+  echo "qemu_test.sh: no such firmware: $ELF" >&2
+  exit 1
+fi
+
+echo "qemu_test.sh: running $ELF (timeout ${TIMEOUT}s)"
+timeout "$TIMEOUT" qemu-system-riscv32 \
+  -machine virt \
+  -m 16M \
+  -nographic \
+  -monitor none \
+  -bios none \
+  -kernel "$ELF" > "$OUT" 2>&1
+rc=$?
+
+echo "--- serial output ---"
+cat "$OUT"
+echo "---------------------"
+
+if [ "$rc" -ne 0 ] && [ "$rc" -ne 124 ]; then
+  echo "FAIL: qemu exited with $rc" >&2
+  exit 1
+fi
+
+fail=0
+expect() {
+  local line="$1"
+  local count="${2:-1}"
+  local got
+  got="$(grep -c -F -- "$line" "$OUT" || true)"
+  if [ "$got" -lt "$count" ]; then
+    echo "FAIL: expected '$line' at least $count time(s), found $got" >&2
+    fail=1
+  else
+    echo "ok: '$line' x$got"
+  fi
+}
+
+expect "Hello from MoonBit on GD32VF103"
+expect "MoonHarbor M2: GPIO trait demo"
+expect "LED chase round done" 3
+expect "MoonHarbor M2 demo finished"
+
+# The register report proves that the GPIO driver computed the right CTL
+# nibbles and put them in the right register: 0x03 is push-pull at 50 MHz,
+# PA1 sits in CTL0 nibble 1 (shift 4) and PA2 in nibble 2 (shift 8), PC13
+# lives in CTL1 nibble 5 (shift 20).
+expect "GPIOA_CTL0=00000330"
+expect "GPIOC_CTL1=00300000"
+# The Longan Nano LED is low active: the demo ends with every LED off, which
+# means the pins were last driven high - GPIO_BOP bit 13 for PC13 and bit 2
+# for PA2. If the polarity mapping were inverted, these would read 0.
+expect "GPIOC_BOP=00002000"
+expect "GPIOA_BOP=00000004"
+
+if [ "$fail" -ne 0 ]; then
+  exit 1
+fi
+
+echo "PASS: firmware behaved as expected on QEMU"
